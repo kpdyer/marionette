@@ -52,7 +52,7 @@ LOCAL_PORT = marionette.conf.get('client.client_port')
 FORMAT = marionette.conf.get('general.format')
 FORMAT_VERSION = None
 if ':' in FORMAT:
-    FORMAT, FORMAT_VERSION = args.format.split(':', 1)
+    FORMAT, FORMAT_VERSION = FORMAT.split(':', 1)
 
 
 
