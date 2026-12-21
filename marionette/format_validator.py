@@ -70,61 +70,24 @@ def validate_format(parsed_format):
             raise FormatValidationError(
                 f"Transitions from state '{src_state}' have probabilities summing to "
                 f"{prob_sum:.6f} (must sum to 1.0)")
-    
-        # Validate graph structure: check for path from start to end
-        if 'end' not in states:
-            # This is actually OK - formats can have no end state (infinite loops)
-            # But we should at least verify the graph is connected
-            _validate_graph_connected(transitions_by_src, states, 'start')
-        else:
-            # Check if there's a path from start to end
-            if not _has_path(transitions_by_src, 'start', 'end'):
-                raise FormatValidationError(
-                    "No path exists from 'start' state to 'end' state")
+
+    # Formats without an end state may loop indefinitely.
+    if 'end' in states and not _has_path(transitions_by_src, 'start', 'end'):
+        raise FormatValidationError(
+            "No path exists from 'start' state to 'end' state")
 
 
 def _has_path(transitions_by_src, start, end):
-    """Check if there's a path from start to end using DFS."""
-    visited = set()
-    
-    def dfs(state):
+    """Check reachability without relying on Python's recursion limit."""
+    visited = {start}
+    pending = [start]
+    while pending:
+        state = pending.pop()
         if state == end:
             return True
-        if state in visited:
-            return False
-        visited.add(state)
-        
-        if state not in transitions_by_src:
-            return False
-        
-        for transition in transitions_by_src[state]:
+        for transition in transitions_by_src.get(state, ()):
             dst = transition.get_dst()
-            if dfs(dst):
-                return True
-        return False
-    
-    return dfs(start)
-
-
-def _validate_graph_connected(transitions_by_src, states, start_state):
-    """Validate that all states are reachable from start state."""
-    visited = set()
-    
-    def dfs(state):
-        if state in visited:
-            return
-        visited.add(state)
-        
-        if state not in transitions_by_src:
-            return
-        
-        for transition in transitions_by_src[state]:
-            dfs(transition.get_dst())
-    
-    dfs(start_state)
-    
-    unreachable = states - visited
-    if unreachable:
-        # This is a warning, not an error
-        # Some states might be intentionally unreachable
-        pass
+            if dst not in visited:
+                visited.add(dst)
+                pending.append(dst)
+    return False
