@@ -5,6 +5,7 @@ Unit tests for marionette.conf module.
 
 import sys
 import unittest
+from unittest.mock import patch
 import tempfile
 import os
 
@@ -18,6 +19,9 @@ class TestConf(unittest.TestCase):
 
     def setUp(self):
         """Set up test fixtures."""
+        cache = patch.object(marionette.conf, "conf_", None)
+        cache.start()
+        self.addCleanup(cache.stop)
         # Create a temporary config file
         self.temp_conf = tempfile.NamedTemporaryFile(mode='w', suffix='.conf', delete=False)
         self.temp_conf.write("""[general]
@@ -46,9 +50,6 @@ proxy_port = 8081
         marionette.conf.find_conf_file = self.original_find
         if os.path.exists(self.temp_conf.name):
             os.unlink(self.temp_conf.name)
-        # Reset conf_ dict
-        if hasattr(marionette.conf, 'conf_'):
-            delattr(marionette.conf, 'conf_')
 
     def test_find_conf_file(self):
         """Test finding configuration file."""
@@ -92,13 +93,11 @@ proxy_port = 8081
         port = marionette.conf.get("client.client_port")
         self.assertEqual(port, 9999)
 
-    def test_get_nonexistent_key(self):
-        """Test getting a key that doesn't exist."""
-        marionette.conf.parse_conf()
-        
-        # Should raise KeyError or handle gracefully
-        with self.assertRaises((KeyError, AttributeError)):
+    def test_missing_key_preserves_overrides(self):
+        marionette.conf.set("client.client_port", 9999)
+        with self.assertRaises(KeyError):
             marionette.conf.get("nonexistent.key")
+        self.assertEqual(marionette.conf.get("client.client_port"), 9999)
 
 
 if __name__ == '__main__':

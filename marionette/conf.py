@@ -6,6 +6,9 @@ import sys
 
 import configparser
 
+conf_ = None
+
+
 def find_conf_file():
     search_dirs = ['.',
                    sys.prefix,
@@ -50,18 +53,15 @@ def parse_conf():
         sys.exit(1)
 
 
-def get(key):
-    try:
-        retval = conf_[key]
-    except:
+def _config():
+    if conf_ is None:
         parse_conf()
-        retval = conf_[key]
+    return conf_
 
-    return retval
+
+def get(key):
+    return _config()[key]
+
 
 def set(key, value):
-    try:
-        conf_[key] = value
-    except:
-        parse_conf()
-        conf_[key] = value
+    _config()[key] = value
