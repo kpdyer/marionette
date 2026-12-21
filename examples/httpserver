@@ -24,12 +24,10 @@ LOCAL_PORT = int(args.local_port)
 
 class GetResource(resource.Resource):
     isLeaf = True
+    body = ''.join(f'_{x}' for x in range(2**18)).encode('ascii')
 
     def render_GET(self, request):
-        retval = ''
-        for x in range(2**18):
-            retval += '_' + str(x)
-        return retval
+        return self.body
 
 if __name__ == "__main__":
     if marionette.conf.get("general.debug"):
