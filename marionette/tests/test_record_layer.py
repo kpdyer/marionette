@@ -4,6 +4,7 @@
 import sys
 import unittest
 import random
+from unittest.mock import patch
 
 sys.path.append('.')
 
@@ -12,6 +13,46 @@ import marionette.multiplexer
 
 
 class Tests(unittest.TestCase):
+
+    def test_callback_waits_for_complete_cell(self):
+        cell = marionette.record_layer.Cell(1, 2, 3, 1)
+        cell.set_payload('abc')
+        data = marionette.record_layer.serialize(cell, 256).encode('latin-1')
+        buffer = marionette.multiplexer.BufferIncoming()
+        callback = self.fail
+        buffer.addCallback(callback)
+        with patch.object(marionette.multiplexer.reactor, 'callFromThread') as dispatch:
+            for byte in data[:-1]:
+                buffer.push(bytes([byte]))
+            dispatch.assert_not_called()
+            buffer.push(data[-1:])
+            dispatch.assert_called_once_with(callback, cell)
+            self.assertIsNone(buffer.pop())
+
+    def test_pop_retains_partial_next_cell(self):
+        first = marionette.record_layer.Cell(1, 2, 3, 1)
+        second = marionette.record_layer.Cell(1, 2, 3, 2)
+        data = second.to_string()
+        buffer = marionette.multiplexer.BufferIncoming()
+        buffer.push(first.to_string() + data[:8])
+        self.assertEqual(buffer.pop(), first)
+        self.assertIsNone(buffer.pop())
+        buffer.push(data[8:])
+        self.assertEqual(buffer.pop(), second)
+
+    def test_invalid_cell_lengths(self):
+        cell = marionette.record_layer.Cell(1, 2, 3, 1).to_string()
+        for total, payload in [(0, 0), (len(cell) - 1, 0), (len(cell), 1)]:
+            with self.subTest(total=total, payload=payload):
+                header = (marionette.record_layer.long_to_bytes(total, 4) +
+                          marionette.record_layer.long_to_bytes(payload, 4))
+                data = header + cell[8:]
+                buffer = marionette.multiplexer.BufferIncoming()
+                buffer.push(header)
+                with self.assertRaises(marionette.record_layer.UnserializeException):
+                    buffer.pop()
+                with self.assertRaises(marionette.record_layer.UnserializeException):
+                    marionette.record_layer.unserialize(data)
 
     def test_serializeUnserialize_onBoundaries1(self):
         cell_expected = marionette.record_layer.Cell(1, 1, 1, 0)
