@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # coding: utf-8
 
-from setuptools import setup, find_packages
+from pathlib import Path
 
-with open("PYPI_README.md", "r", encoding="utf-8") as fh:
-    long_description = fh.read()
+from setuptools import find_packages, setup
 
 setup(
     name='marionette-tg',
     version='0.2.0',
     description='Marionette - The polymorphic, programmable proxy.',
-    long_description=long_description,
+    long_description=Path("PYPI_README.md").read_text(encoding="utf-8"),
     long_description_content_type="text/markdown",
     author='Kevin P. Dyer',
     author_email='kpdyer@gmail.com',
@@ -21,13 +20,7 @@ setup(
     package_data={'marionette': ['marionette.conf', 'formats/*.mar', 'formats/**/*.mar', 'formats/**/**/*.mar']},
     include_package_data=True,
     python_requires='>=3.10',
-    install_requires=[
-        'twisted>=25.5.0',
-        'fte>=0.3.0,<0.4',
-        'ply>=3.11',
-        'requests>=2.28.0',
-        'PySocks>=1.7.0',
-    ],
+    install_requires=Path("requirements.txt").read_text(encoding="utf-8").splitlines(),
     classifiers=[
         'Development Status :: 3 - Alpha',
         'Intended Audience :: Developers',
