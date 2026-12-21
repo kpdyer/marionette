@@ -7,10 +7,10 @@ connection(tcp, 8080):
   http_post http11_ok http11_ok 0.5
   http10_ok http_get NULL 0.33
   http10_ok http_post NULL 0.33
-  http10_ok end NULL 0.33
+  http10_ok end NULL 0.34
   http11_ok http_get NULL 0.33
   http11_ok http_post NULL 0.33
-  http11_ok end NULL 0.33
+  http11_ok end NULL 0.34
 
 action http_get:
   client fte.send("GET\s/.*", 128)
