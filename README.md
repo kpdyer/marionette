@@ -27,13 +27,13 @@ pip install marionette-tg
 ```bash
 git clone https://github.com/marionette-tg/marionette.git
 cd marionette
-pip install -r requirements.txt
 pip install -e .
 ```
 
 ### Verify Installation
 
 ```bash
+python -m pip install pytest
 python -m pytest marionette/ -v
 ```
 
