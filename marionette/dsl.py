@@ -11,8 +11,6 @@ import ply.yacc as yacc
 
 import fte.bit_ops
 
-sys.path.append('.')
-
 import marionette.executables.pioa
 
 # TODO: fix it s.t. "server" in var name doesn't cause problem

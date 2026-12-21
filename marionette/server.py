@@ -1,10 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-import sys
 import random
 import time
-sys.path.append('.')
 
 from twisted.internet import reactor
 
