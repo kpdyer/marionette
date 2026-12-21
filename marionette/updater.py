@@ -1,5 +1,4 @@
 import os
-import sys
 import tarfile
 import tempfile
 import threading
@@ -8,8 +7,6 @@ from twisted.internet import threads
 from twisted.internet import defer
 
 import requests
-
-sys.path.append('.')
 
 import marionette.conf
 import marionette.dsl

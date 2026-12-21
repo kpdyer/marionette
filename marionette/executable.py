@@ -1,7 +1,3 @@
-import sys
-
-sys.path.append('.')
-
 import marionette.channel
 import marionette.dsl
 

@@ -2,7 +2,6 @@
 # coding: utf-8
 
 import os
-import sys
 import threading
 
 import twisted.internet.error
@@ -10,10 +9,7 @@ from twisted.internet import protocol
 from twisted.internet import reactor
 from twisted.python import log
 
-sys.path.append('.')
-
 import marionette.conf
-
 
 
 class Channel(object):
