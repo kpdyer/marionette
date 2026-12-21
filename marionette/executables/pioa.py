@@ -3,13 +3,10 @@
 
 import os
 import re
-import sys
 import random
 import importlib
 
 from twisted.python import log
-
-sys.path.append('.')
 
 import fte
 import fte.encoder
