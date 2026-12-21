@@ -7,7 +7,7 @@ Benchmark script for measuring marionette throughput.
 Usage: ./examples/benchmark [format_name]
 """
 
-import os
+from contextlib import ExitStack
 import sys
 import time
 import http.client
@@ -15,14 +15,11 @@ import http.client
 sys.path.append('.')
 
 import marionette.conf
+from marionette.tests.processes import start_script
 
 expected_response = ''
 for x in range(2**18):
     expected_response += '_' + str(x)
-
-
-def execute(cmd):
-    os.system(cmd)
 
 
 def exec_download():
@@ -40,27 +37,18 @@ def exec_download():
     assert actual_response == expected_response
 
 
-def startservers(format_name):
+def startservers(format_name, add_cleanup):
     client_listen_ip = marionette.conf.get("client.client_ip")
     server_proxy_ip = marionette.conf.get("server.proxy_ip")
 
-    execute("./examples/httpserver --local_port 18081 &")
+    start_script(add_cleanup, "./examples/httpserver", "--local_port", "18081")
     time.sleep(3)
-    execute(
-        "./bin/marionette_server --proxy_ip %s --proxy_port 18081 --format %s &"
-        % (server_proxy_ip, format_name))
+    start_script(add_cleanup, "./bin/marionette_server", "--proxy_ip", server_proxy_ip,
+                 "--proxy_port", "18081", "--format", format_name)
     time.sleep(3)
-    execute(
-        "./bin/marionette_client --client_ip %s --client_port 18079 "
-        "--format %s &" %
-        (client_listen_ip, format_name))
+    start_script(add_cleanup, "./bin/marionette_client", "--client_ip", client_listen_ip,
+                 "--client_port", "18079", "--format", format_name)
     time.sleep(3)
-
-
-def stopservers():
-    execute("pkill -9 -f marionette_client")
-    execute("pkill -9 -f marionette_server")
-    execute("pkill -9 -f httpserver")
 
 
 def dodownload_serial():
@@ -78,13 +66,12 @@ def dodownload_serial():
 def main():
     format_name = sys.argv[1] if len(sys.argv) > 1 else 'dummy'
     try:
-        startservers(format_name)
-        dodownload_serial()
+        with ExitStack() as stack:
+            startservers(format_name, stack.callback)
+            dodownload_serial()
         print('\t', format_name, '...', 'SUCCESS')
     except Exception as e:
         print('\t', format_name, '...', 'FAILED:', str(e))
-    finally:
-        stopservers()
 
 
 if __name__ == '__main__':
