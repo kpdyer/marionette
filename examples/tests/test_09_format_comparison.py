@@ -30,7 +30,8 @@ class TestFormatComparisonExample(unittest.TestCase):
         
         # Test with dummy format
         info = module.get_format_info('dummy')
-        self.assertIn('name', info)
+        self.assertNotIn('error', info)
+        self.assertIn('start', info['states'])
         self.assertEqual(info['name'], 'dummy')
 
 
