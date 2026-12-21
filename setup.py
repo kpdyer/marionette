@@ -23,7 +23,7 @@ setup(
     python_requires='>=3.10',
     install_requires=[
         'twisted>=25.5.0',
-        'fte>=0.3.0',
+        'fte>=0.3.0,<0.4',
         'ply>=3.11',
         'requests>=2.28.0',
         'PySocks>=1.7.0',
