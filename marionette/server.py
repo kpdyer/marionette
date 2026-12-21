@@ -44,6 +44,11 @@ class Server(object):
         self.driver_.set_multiplexer_outgoing(self.multiplexer_outgoing_)
         self.driver_.setFormat(self.format_name_)
 
+    @property
+    def executable(self):
+        """The active format, including its transport and port."""
+        return self.driver_.executable_
+
     def execute(self, reactor):
         if not self.driver_.isRunning():
             if self.reload_:

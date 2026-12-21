@@ -1,49 +1,50 @@
-# marionette
+# Marionette
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Tests](https://github.com/marionette-tg/marionette/actions/workflows/ci.yml/badge.svg)](https://github.com/marionette-tg/marionette/actions/workflows/ci.yml)
+Marionette forwards TCP streams from a local application to a backend service.
+The client and server follow a programmable traffic pattern defined in a
+`.mar` file. The package includes both commands and a collection of formats.
 
-**Marionette** is a programmable client-server proxy that enables the user to control network traffic features with a lightweight domain-specific language.
+## Install and try it
 
-## Installation
-
-```bash
-pip install marionette-tg
-```
-
-## Quick Start
+Use Python 3.10 or later. In a POSIX shell, run
 
 ```bash
-# Start the SOCKS backend
-./examples/socksserver --local_port 8081 &
-
-# Start the marionette server
-./bin/marionette_server --server_ip 127.0.0.1 --proxy_ip 127.0.0.1 --proxy_port 8081 --format dummy &
-
-# Start the marionette client
-./bin/marionette_client --server_ip 127.0.0.1 --client_ip 127.0.0.1 --client_port 8079 --format dummy &
-
-# Test the connection
-curl --socks4a 127.0.0.1:8079 example.com
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install marionette-tg
+python -m marionette.demo
 ```
 
-## Features
+The demo starts a client, a server and a test page on `127.0.0.1`.
+It sends one HTTP request through the proxy, verifies the reply, then exits.
+The `dummy` format needs TCP port 8082. The OS picks the other two ports.
 
-- **Programmable traffic shaping** using a domain-specific language
-- **Format-Transforming Encryption (FTE)** for protocol obfuscation
-- **Template grammars** for generating realistic traffic patterns
-- **Pluggable architecture** for custom protocol handlers
+A successful run ends with
 
-## Documentation
+```text
+HTTP 200 OK
+Hello from Marionette!
+```
 
-Full documentation, DSL reference, and example formats are available on [GitHub](https://github.com/marionette-tg/marionette).
+## Check your own configuration
 
-## References
+The demo ignores local configuration. To see which settings the commands
+will use, run these offline checks.
 
-1. [Protocol Misidentification Made Easy with Format-Transforming Encryption](https://kpdyer.com/publications/ccs2013-fte.pdf) (CCS 2013)
-2. [Marionette: A Programmable Network Traffic Obfuscation System](https://kpdyer.com/publications/usenix2015-marionette.pdf) (USENIX Security 2015)
+```bash
+marionette_client --list-formats
+marionette_server --check --format dummy
+marionette_client --check --format dummy
+```
 
-## License
+With the bundled defaults, the client listens on 8079, the server listens on
+8082 and the server forwards connections to a backend on 8081. Use
+`--config FILE` to check a different configuration.
 
-MIT License - see [LICENSE](https://github.com/marionette-tg/marionette/blob/master/LICENSE) for details.
+## Learn more
+
+- [Run the client and server separately](https://github.com/kpdyer/marionette#send-a-local-request)
+- [Configuration and troubleshooting](https://github.com/kpdyer/marionette#configure-the-proxy)
+- [Format syntax and versions](https://github.com/kpdyer/marionette/blob/master/marionette/formats/README.md)
+- [Examples from the source checkout](https://github.com/kpdyer/marionette/blob/master/examples/README.md)
+- [Research papers](https://github.com/kpdyer/marionette#papers) and [MIT license](https://github.com/kpdyer/marionette/blob/master/LICENSE)

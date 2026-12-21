@@ -1,49 +1,56 @@
-#!/usr/bin/env python3
-"""
-Tests for Example 2: Format Validator
-"""
+"""Check how the validator selects format versions and reports failures."""
 
+from pathlib import Path
+import runpy
 import sys
-import unittest
 
-sys.path.insert(0, '.')
+import pytest
 
-
-class TestFormatValidatorExample(unittest.TestCase):
-    """Test the format validator example."""
-
-    def test_list_formats_returns_formats(self):
-        """Verify we can list available formats."""
-        import marionette.dsl
-        
-        formats = marionette.dsl.list_mar_files('client')
-        self.assertTrue(len(formats) > 0, "No formats found")
-
-    def test_dummy_format_exists(self):
-        """Verify the dummy format exists (used for testing)."""
-        import marionette.dsl
-        
-        formats = marionette.dsl.list_mar_files('client')
-        dummy_formats = [f for f in formats if 'dummy' in f]
-        self.assertTrue(len(dummy_formats) > 0, "No dummy format found")
-
-    def test_get_latest_version(self):
-        """Verify we can get the latest version of a format."""
-        import marionette.dsl
-        
-        version = marionette.dsl.get_latest_version('client', 'dummy')
-        self.assertIsNotNone(version)
-
-    def test_validate_named_format(self):
-        """Exercise version lookup and loading for both parties."""
-        import importlib.util
-        spec = importlib.util.spec_from_file_location(
-            "format_validator", "examples/02_format_validator.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        self.assertTrue(module.validate_format('dummy'))
-        self.assertFalse(module.validate_format('missing_format'))
+from marionette import dsl
 
 
-if __name__ == '__main__':
-    unittest.main()
+SCRIPT = Path(__file__).resolve().parents[1] / "02_format_validator.py"
+
+
+@pytest.fixture
+def validator(monkeypatch):
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    return runpy.run_path(str(SCRIPT))
+
+
+def test_list_versions(validator, capsys):
+    validator["list_formats"]()
+    output = capsys.readouterr().out.splitlines()
+    assert "dummy:20150701" in output
+    assert "http_simple_blocking:20150702" in output
+
+
+@pytest.mark.parametrize("selection, expected", [
+    ("http_simple_blocking", "20150702"),
+    ("http_simple_blocking:20150701", "20150701"),
+    ("ta/amzn_conn", "20150701"),
+])
+def test_validate_both_sides(validator, capsys, selection, expected):
+    assert validator["validate_format"](selection, verbose=True)
+    output = capsys.readouterr().out
+    assert f"Checking {selection.split(':')[0]}:{expected}" in output
+    assert "client states:" in output
+    assert "server states:" in output
+
+
+def test_missing_version(validator, capsys):
+    assert not validator["validate_format"]("dummy:missing")
+    assert "Available versions: 20150701" in capsys.readouterr().err
+
+
+def test_all_fails_if_server_cannot_load(validator, monkeypatch, capsys):
+    def fail_on_server(party, name, path):
+        if party == "server":
+            raise ValueError("invalid format")
+
+    monkeypatch.setattr(dsl, "list_mar_files", lambda party: ["dummy:20150701"])
+    monkeypatch.setattr(dsl, "load", fail_on_server)
+    assert not validator["validate_all_formats"]()
+    result = capsys.readouterr()
+    assert "(server): invalid format" in result.err
+    assert "0 passed, 1 failed" in result.out

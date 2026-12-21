@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""
-Example 7: Multi-Format Switching
+"""Illustrate a timer cycling through format names.
 
-This example demonstrates how to dynamically switch between multiple formats
-during a session. Useful for evading detection by rotating traffic patterns.
-
-Usage:
-    python examples/07_multi_format_switching.py --formats http_simple_blocking,https_simple_blocking --switch-interval 30
+Only the displayed name changes. The client reloads its original format.
 """
 
 import sys
@@ -31,7 +26,7 @@ class FormatSwitcher:
         self.running = False
         
     def get_current_format(self):
-        """Get the currently active format."""
+        """Get the name selected by the timer."""
         return self.formats[self.current_index]
     
     def switch_format(self):
@@ -55,9 +50,9 @@ class FormatSwitcher:
                     self.switch_format()
                     new_format = self.get_current_format()
                     
-                    print(f"[Format Switch #{self.switch_count}] {old_format} -> {new_format}")
+                    print(f"[Timer #{self.switch_count}] {old_format} -> {new_format}. Client: {client.get_format()}")
                     
-                    # Reload the driver with new format
+                    # reload_driver refreshes the existing format when the driver stops.
                     client.reload_driver()
         
         thread = threading.Thread(target=switch_loop, daemon=True)
@@ -97,7 +92,7 @@ def run_client(formats, switch_interval, debug=False):
     switcher.start_switching(client)
     
     print(f"\nStarting client with format: {switcher.get_current_format()}")
-    print("Format will switch automatically every {} seconds".format(switch_interval))
+    print("The timer changes the displayed name only. The client keeps its original format.")
     print("Press Ctrl+C to stop\n")
     
     try:
@@ -112,16 +107,18 @@ def run_client(formats, switch_interval, debug=False):
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Multi-Format Switching Example',
+        description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--formats', '-f', required=True,
                         help='Comma-separated list of formats (e.g., http_simple_blocking,https_simple_blocking)')
     parser.add_argument('--switch-interval', '-i', type=int, default=30,
-                        help='Seconds between format switches (default: 30)')
+                        help='Seconds between timer updates (default: 30)')
     parser.add_argument('--debug', '-d', action='store_true',
                         help='Enable debug output')
     args = parser.parse_args()
     
+    if args.switch_interval < 1:
+        parser.error('--switch-interval must be a positive integer')
     formats = [f.strip() for f in args.formats.split(',')]
     
     # Verify formats exist

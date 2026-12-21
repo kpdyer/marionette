@@ -21,7 +21,7 @@ This project uses GitHub's **private vulnerability reporting**. To report a
 vulnerability privately:
 
 1. Go to the
-   [Security advisories page](https://github.com/marionette-tg/marionette/security/advisories/new).
+   [Security advisories page](https://github.com/kpdyer/marionette/security/advisories/new).
 2. Click **Report a vulnerability**.
 3. Provide as much detail as you can:
    - a description of the issue and its impact,

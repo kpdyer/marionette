@@ -1,17 +1,8 @@
 #!/usr/bin/env python3
-"""
-Example 4: DNS Tunnel
+"""Sketch of UDP handling in Marionette.
 
-This example demonstrates how to create a DNS tunnel using marionette.
-DNS tunneling is useful for bypassing network restrictions that only allow DNS traffic.
-
-Usage:
-    # Start the tunnel (run each in a separate terminal):
-    python examples/04_dns_tunnel.py server
-    python examples/04_dns_tunnel.py client
-    
-    # Test with dig:
-    dig @127.0.0.1 -p 53535 example.com
+The client never registers its response callback, so requests cannot complete.
+Run python -m marionette.demo for a working local HTTP example.
 """
 
 import sys
@@ -114,7 +105,7 @@ def run_client(debug=False):
     print(f"  Format: {FORMAT}")
     print(f"  Listen: {CLIENT_IP}:{CLIENT_PORT} (UDP)")
     print(f"  Server: {SERVER_IP}:{SERVER_PORT}")
-    print(f"\nTest with: dig @{CLIENT_IP} -p {CLIENT_PORT} example.com")
+    print("This sketch cannot return DNS replies to the application.", file=sys.stderr)
     
     marionette.conf.set('server.server_ip', SERVER_IP)
     marionette.conf.set('client.client_ip', CLIENT_IP)
@@ -151,7 +142,7 @@ def run_server(debug=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='DNS Tunnel Example')
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['client', 'server'],
                         help='Run as client or server')
     parser.add_argument('--debug', '-d', action='store_true',

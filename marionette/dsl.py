@@ -5,6 +5,7 @@ import glob
 import hashlib
 import fnmatch
 import codecs
+from difflib import get_close_matches
 
 import ply.lex as lex
 import ply.yacc as yacc
@@ -12,6 +13,7 @@ import ply.yacc as yacc
 import fte.bit_ops
 
 import marionette.executables.pioa
+from .format_validator import FormatValidationError, validate_format
 
 # TODO: fix it s.t. "server" in var name doesn't cause problem
 
@@ -96,6 +98,7 @@ def t_IF_KWD(t):
 
 def t_STRING(t):
     r'("[^"]*")|(\'[^\']*\')'
+    t.lexer.lineno += t.value.count('\n')
     return t
 
 
@@ -116,21 +119,20 @@ def t_KEY(t):
     return t
 
 
-def t_carriagereturn(t):
-    r'\r+'
+def t_newline(t):
+    r'\n+'
     t.lexer.lineno += len(t.value)
 
 # A string containing ignored characters (spaces and tabs)
-t_ignore = ' \t\n\r'
+t_ignore = ' \t\r'
 
 # Error handling rule
 
 
 def t_error(t):
-    print("Illegal character '%s'" % t.value[0])
-    t.lexer.skip(1)
+    raise FormatValidationError(f"line {t.lineno}: unexpected character {t.value[0]!r}")
 
-lex.lex()
+lexer = lex.lex()
 
 ###################
 
@@ -194,6 +196,8 @@ def p_transition(p):
     p[3] = None if p[3] == 'NULL' else p[3]
     if p[4] == 'error':
         p[0] = MarionetteTransition(p[1], p[2], p[3], 0, True)
+    elif isinstance(p[4], str):
+        raise FormatValidationError(f"line {p.lineno(4)}: expected a probability or 'error', got {p[4]!r}")
     else:
         p[0] = MarionetteTransition(p[1], p[2], p[3], p[4], False)
 
@@ -305,10 +309,11 @@ def p_float_arg(p):
 
 
 def p_error(p):
-    print("Syntax error at '%s' on line %s" % (str([p.value]), p.lineno))
-    # yacc.errok()
+    if p is None:
+        raise FormatValidationError("unexpected end of format")
+    raise FormatValidationError(f"line {p.lineno}: unexpected token {p.value!r}")
 
-yacc.yacc(debug=False, write_tables=False)
+parser = yacc.yacc(debug=False, write_tables=False)
 
 ###################
 
@@ -365,11 +370,9 @@ class MarionetteFormat(object):
 
 
 def parse(s):
-    s = s.strip()
-
+    lexer.lineno = 1
+    parsed_format = parser.parse(s, lexer=lexer)
     retval = MarionetteFormat()
-
-    parsed_format = yacc.parse(s)
 
     retval.set_transport(parsed_format[0])
     retval.set_port(parsed_format[1])
@@ -467,6 +470,31 @@ def list_mar_files(party):
 
     return mar_files
 
+
+def format_versions(selection):
+    """Validate NAME[:VERSION] and return its name, optional pin and installed versions."""
+    name, separator, version = selection.partition(':')
+    available = {}
+    for item in sorted(list_mar_files('client')):
+        format_name, format_version = item.rsplit(':', 1)
+        available.setdefault(format_name, []).append(format_version)
+    if name not in available:
+        matches = get_close_matches(name, available, n=1)
+        hint = f" Did you mean '{matches[0]}'?" if matches else ''
+        raise ValueError(f"unknown format '{selection}'.{hint} See marionette_client --list-formats.")
+    versions = available[name]
+    if separator and version not in versions:
+        raise ValueError(f"unknown version for '{selection}'. Available versions: {', '.join(versions)}")
+    return name, version or None, versions
+
+
+def resolve_format(selection):
+    """Return (name, version, path) for one installed format, defaulting to the latest."""
+    name, pin, versions = format_versions(selection)
+    version = pin or versions[-1]
+    return name, version, os.path.join(get_format_dir(), version, name + '.mar')
+
+
 def get_latest_version(party, format_name):
     mar_version = None
 
@@ -483,7 +511,7 @@ def get_latest_version(party, format_name):
         if os.path.isdir(path):
             conf_path = os.path.join(path, format_name + '.mar')
             if os.path.exists(conf_path):
-                mar_version = path.split('/')[-1]
+                mar_version = os.path.basename(path)
 
     return mar_version
 
@@ -506,14 +534,11 @@ def load(party, format_name, mar_path):
     with open(mar_path) as f:
         mar_str = f.read()
 
-    parsed_format = parse(mar_str)
-    
-    # Validate format before creating executable
-    import marionette.format_validator
     try:
-        marionette.format_validator.validate_format(parsed_format)
-    except marionette.format_validator.FormatValidationError as e:
-        raise Exception(f"Format validation failed for {format_name}: {str(e)}")
+        parsed_format = parse(mar_str)
+        validate_format(parsed_format)
+    except FormatValidationError as error:
+        raise FormatValidationError(f"{mar_path}: {error}") from error
 
     first_sender = 'client'
     if format_name in ["ftp_pasv_transfer"]:

@@ -6,8 +6,10 @@ These tests verify that the HTTP tunnel example code is syntactically correct
 and that the marionette format it uses is valid.
 """
 
+import runpy
 import sys
 import unittest
+from unittest.mock import Mock
 
 sys.path.insert(0, '.')
 
@@ -15,32 +17,31 @@ sys.path.insert(0, '.')
 class TestHttpTunnelExample(unittest.TestCase):
     """Test the HTTP tunnel example."""
 
-    def test_format_exists(self):
-        """Verify the http_simple_blocking format exists."""
-        import marionette.dsl
-        
-        formats = marionette.dsl.list_mar_files('client')
-        # Format names include version, check for any http_simple_blocking variant
-        http_formats = [f for f in formats if 'http_simple_blocking' in f]
-        self.assertTrue(len(http_formats) > 0, "No http_simple_blocking format found")
+    def setUp(self):
+        self.addCleanup(setattr, sys, 'path', sys.path.copy())
+        self.example = runpy.run_path("examples/01_http_tunnel.py")
 
-    def test_format_parses(self):
-        """Verify the format can be parsed."""
+    def test_backend_port_is_separate(self):
         import marionette.dsl
-        
-        # Get the format path and parse it
-        version = marionette.dsl.get_latest_version('client', 'http_simple_blocking')
-        self.assertIsNotNone(version)
 
-    def test_example_imports(self):
-        """Verify the example script can be imported without errors."""
-        # This tests that all imports work and syntax is correct
-        import importlib.util
-        spec = importlib.util.spec_from_file_location(
-            "http_tunnel", "examples/01_http_tunnel.py")
-        module = importlib.util.module_from_spec(spec)
-        # Don't execute, just verify it loads
-        self.assertIsNotNone(module)
+        models = marionette.dsl.load_all("server", self.example["FORMAT"])
+        for model in models:
+            self.assertNotEqual(self.example["PROXY_PORT"], model.get_port())
+
+    def test_forwards_binary_data(self):
+        from marionette.proxy import ProxyClient, ProxyServerProtocol
+
+        client = ProxyClient()
+        client.transport = Mock()
+        client.srv_queue = Mock()
+        client.clientDataReceived("\x00\xff")
+        client.transport.write.assert_called_once_with(b"\x00\xff")
+
+        server = ProxyServerProtocol()
+        server.transport = Mock()
+        server.cli_queue = Mock()
+        server.serverDataReceived("\x00\xff")
+        server.transport.write.assert_called_once_with(b"\x00\xff")
 
     def test_client_class_exists(self):
         """Verify marionette Client class is accessible."""

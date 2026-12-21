@@ -1,152 +1,179 @@
-# marionette
+# Marionette
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![PyPI](https://img.shields.io/pypi/v/marionette-tg.svg)](https://pypi.org/project/marionette-tg/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Tests](https://github.com/marionette-tg/marionette/actions/workflows/ci.yml/badge.svg)](https://github.com/marionette-tg/marionette/actions/workflows/ci.yml)
+[![Tests](https://github.com/kpdyer/marionette/actions/workflows/ci.yml/badge.svg)](https://github.com/kpdyer/marionette/actions/workflows/ci.yml)
 
-## Overview
+Marionette forwards TCP streams from a local application to a backend service.
+A **format** is a `.mar` file that tells the client and server how to exchange
+data. Its small domain-specific language lets you change the order, timing
+and shape of messages without changing the application.
 
-Marionette is a programmable client-server proxy that enables the user to control network traffic features with a lightweight domain-specific language.
+## Install
 
-### References
-
-1. [Protocol Misidentification Made Easy with Format-Transforming Encryption](https://kpdyer.com/publications/ccs2013-fte.pdf)
-2. [Marionette: A Programmable Network Traffic Obfuscation System](https://kpdyer.com/publications/usenix2015-marionette.pdf)
-
-## Installation
-
-### From PyPI
+Use Python 3.10 or later. For the latest CLI features, install the source
+in a virtual environment. Skip the first two commands if you're already in a checkout.
 
 ```bash
-pip install marionette-tg
-```
-
-### From Source
-
-```bash
-git clone https://github.com/marionette-tg/marionette.git
+git clone https://github.com/kpdyer/marionette.git
 cd marionette
-pip install -e .
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
 ```
 
-### Verify Installation
+For the [published release](https://pypi.org/project/marionette-tg/), run
+`python -m pip install marionette-tg` in a virtual environment. Both installs
+provide `marionette_client` and `marionette_server`. Check `marionette_client --help`
+for available options. Older releases may lack the demo and offline checks.
+
+## Quick start
+
+Run a complete local HTTP request in one terminal.
+
+```bash
+python -m marionette.demo
+```
+
+The demo starts the client, server and a test page on `127.0.0.1`. It sends
+a request through the proxy, checks the status and response body, then exits.
+Look for these last two lines.
+
+```text
+HTTP 200 OK
+Hello from Marionette!
+```
+
+The [`dummy` format](marionette/formats/20150701/dummy.mar) needs TCP port
+8082. The OS chooses the other two ports. The demo ignores local config files
+and disables automatic updates. To check your own settings, use `--check`.
+
+### Check the setup offline
+
+```bash
+marionette_client --list-formats
+marionette_server --check --format dummy
+marionette_client --check --format dummy
+```
+
+Each check loads the format and prints the config path and endpoints.
+Compare the client's last three lines with these defaults.
+
+```text
+Format: dummy (20150701)
+Listen: tcp://127.0.0.1:8079
+Server: tcp://127.0.0.1:8082
+```
+
+The checks don't open sockets, contact the backend or check for updates.
+
+If you used `--version` to list formats in an older release, switch to
+`--list-formats`. The `--version` flag now prints the program version.
+
+### Send a local request
+
+To run each component yourself, use the bundled settings. All three listeners
+use `127.0.0.1`. The client and backend use fixed ports in this walkthrough.
+
+```text
+curl  →  Marionette client  →  Marionette server  →  HTTP backend
+              :8079                 :8082               :8081
+           --client_port        set by dummy         --proxy_port
+```
+
+Use a separate terminal for each step. Start in the same directory and run
+`. .venv/bin/activate` in each terminal. Leave each service running while
+you start the next.
+
+**1. Serve a test page.** This serves only a temporary directory on loopback.
+
+```bash
+demo=$(mktemp -d)
+printf 'Hello from Marionette!\n' > "$demo/index.html"
+python -m http.server 8081 --bind 127.0.0.1 --directory "$demo"
+```
+
+**2. Start the server.** Wait for `Server listening on 127.0.0.1:8082`.
+
+```bash
+marionette_server --format dummy
+```
+
+**3. Start the client.** Wait for `Client listening on 127.0.0.1:8079`.
+
+```bash
+marionette_client --format dummy
+```
+
+**4. Request the page through the client.**
+
+```bash
+curl --noproxy '*' --fail --show-error --silent --max-time 10 http://127.0.0.1:8079/
+```
+
+Expect `Hello from Marionette!` and a `GET /` entry in the first terminal.
+Stop the client, server and HTTP backend with Ctrl+C in their terminals.
+In the first terminal, run `rm "$demo/index.html" && rmdir "$demo"` to remove the test page.
+
+## Configure the proxy
+
+Both commands read [`marionette.conf`](marionette/marionette.conf). Use
+`--config FILE` to select a complete file. Command-line options override that
+file for one run. To try a different client port from a checkout, run
+
+```bash
+marionette_client --config marionette/marionette.conf --client_port 9079 --check
+```
+
+Without `--config`, Marionette searches the current directory, Python's
+`sys.prefix`, `/etc`, then the package directory. At each location it checks
+`marionette.conf` first and `marionette/marionette.conf` second. The first file wins.
+
+| Setting | Option | Bundled value | Purpose |
+| --- | --- | --- | --- |
+| `general.format` | `--format` | `dummy` | Format name on both sides. The client can select `NAME:VERSION`. |
+| `client.client_ip` | `--client_ip` | `127.0.0.1` | Address where applications reach the client. |
+| `client.client_port` | `--client_port` | `8079` | Client's local TCP port. |
+| `server.server_ip` | `--server_ip` | `127.0.0.1` | Server's bind address, or the address the client connects to. |
+| `server.proxy_ip` | `--proxy_ip` | `127.0.0.1` | Backend host the server connects to. |
+| `server.proxy_port` | `--proxy_port` | `8081` | Backend TCP port. |
+| `general.debug` | `--debug` | `false` | Enable Twisted logs. |
+| `general.autoupdate` | | `false` | Check for format packages at startup. |
+| `general.update_server` | | `52.1.141.212` | Update host. The updater uses plain HTTP. |
+
+## Troubleshooting
+
+- **Command not found.** Activate the environment you installed into. Use
+  `python -m pip show marionette-tg` to check the installation.
+- **Unknown format or version.** Copy a name from `--list-formats`. Omit the
+  `.mar` extension. The [format guide](marionette/formats/README.md) explains version selection.
+- **Port already in use.** If the demo reports a conflict on 8082, stop
+  any previous demo server you started. For the regular commands, compare
+  the listener and backend with `--check`.
+  For example, `http_simple_blocking` listens on 8081. On one host, move the
+  backend to another port and pass the same port to the server with `--proxy_port`.
+- **Request timed out.** Try the backend directly at `http://127.0.0.1:8081/`.
+  Check that both sides use the same format and restart the client after
+  the server is listening. Add `--debug` for connection logs.
+
+## Explore and contribute
+
+- [Inspect formats and try the examples](examples/README.md).
+- [Read and write a versioned format](marionette/formats/README.md).
+- [Follow a request through the code](marionette/README.md).
+- [Implement a plugin action](marionette/plugins/README.md).
+
+After installing from source, run the tests from the repository root.
+The demo test makes a loopback request and checks that all three ports are released.
 
 ```bash
 python -m pip install pytest
-python -m pytest marionette/ -v
+python -m pytest marionette/tests examples/tests --ignore=marionette/tests/test_probe.py --ignore=marionette/tests/test_cli.py
 ```
 
-## Quick Start
+## Papers
 
-Start the backend SOCKS server, marionette server, and marionette client:
+- [Protocol Misidentification Made Easy with Format-Transforming Encryption](https://kpdyer.com/publications/ccs2013-fte.pdf)
+- [Marionette: A Programmable Network Traffic Obfuscation System](https://kpdyer.com/publications/usenix2015-marionette.pdf)
 
-```bash
-./examples/socksserver --local_port 8081 &
-./bin/marionette_server --server_ip 127.0.0.1 --proxy_ip 127.0.0.1 --proxy_port 8081 --format dummy &
-./bin/marionette_client --server_ip 127.0.0.1 --client_ip 127.0.0.1 --client_port 8079 --format dummy &
-```
-
-Test the connection:
-
-```bash
-curl --socks4a 127.0.0.1:8079 example.com
-```
-
-Use `--help` for a complete list of options.
-
-## Configuration
-
-The `marionette.conf` file supports the following options:
-
-| Option | Type | Description |
-|--------|------|-------------|
-| `general.debug` | boolean | Print debug information to the console |
-| `general.autoupdate` | boolean | Enable automatic checks for new marionette formats |
-| `general.update_server` | string | Remote address of the update server |
-| `client.client_ip` | string | Interface to listen on (client) |
-| `client.client_port` | int | Port to listen on (client) |
-| `server.server_ip` | string | Interface to listen on (server) |
-| `server.proxy_ip` | string | Interface to forward connections to |
-| `server.proxy_port` | int | Port to forward connections to |
-
-## Marionette DSL
-
-Marionette uses a domain-specific language to define traffic patterns:
-
-```
-connection([connection_type], [port]):
-  start [dst] [block_name] [prob | error]
-  [src] [dst] [block_name] [prob | error]
-  ...
-  [src] end [block_name] [prob | error]
-
-action [block_name]:
-  [client | server] [module].[func](arg1, arg2, ...)
-  [client | server] [module].[func](arg1, arg2, ...) [if regex_match_incoming(regex)]
-```
-
-- **connection_type**: Currently only `tcp` is supported
-- **port**: The port the server listens on and client connects to
-- **block_name**: Named action executed when transitioning from src to dst
-- **error**: Special transition executed when all other transitions fail
-
-## Plugins
-
-| Plugin | Description |
-|--------|-------------|
-| `fte.send(regex, msg_len)` | Send FTE-encrypted string matching `regex` |
-| `fte.send_async(regex, msg_len)` | Non-blocking FTE send |
-| `tg.send(grammar_name)` | Send using template grammar |
-| `io.puts(str)` | Send raw string on the channel |
-| `model.sleep(n)` | Sleep for `n` seconds |
-| `model.spawn(format_name, n)` | Spawn `n` instances of format, blocks until completion |
-
-> **Note:** Specifying a send or puts implicitly invokes a recv or gets on the receiver side.
-
-## Example Formats
-
-### Simple HTTP
-
-A basic HTTP format with one request-response cycle:
-
-```
-connection(tcp, 80):
-  start  client NULL     1.0
-  client server http_get 1.0
-  server end    http_ok  1.0
-
-action http_get:
-  client fte.send("^GET\ \/([a-zA-Z0-9\.\/]*) HTTP/1\.1\r\n\r\n$", 128)
-
-action http_ok:
-  server fte.send("^HTTP/1\.1\ 200 OK\r\nContent-Type:\ ([a-zA-Z0-9]+)\r\n\r\n\C*$", 128)
-```
-
-### HTTP with Error Handling
-
-Using error transitions and conditionals to handle non-marionette connections:
-
-```
-connection(tcp, 8080):
-  start          upstream       NULL        1.0
-  upstream       downstream     http_get    1.0
-  upstream       downstream_err NULL        error
-  downstream_err end            http_ok_err 1.0
-  downstream     end            http_ok     1.0
-
-action http_get:
-  client fte.send("^GET\ \/([a-zA-Z0-9\.\/]*) HTTP/1\.1\r\n\r\n$", 128)
-
-action http_ok:
-  server fte.send("^HTTP/1\.1\ 200 OK\r\nContent-Type:\ ([a-zA-Z0-9]+)\r\n\r\n\C*$", 128)
-
-action http_ok_err:
-  server io.puts("HTTP/1.1 200 OK\r\n\r\nHello, World!") if regex_match_incoming("^GET /(index\.html)? HTTP/1\.(0|1).*")
-  server io.puts("HTTP/1.1 404 File Not Found\r\n\r\nFile not found!") if regex_match_incoming("^GET /.* HTTP/1\.(0|1).*")
-  server io.puts("HTTP/1.1 400 Bad Request\r\n\r\nBad request!") if regex_match_incoming("^.+")
-```
-
-## License
-
-MIT License - see [LICENSE](LICENSE) for details.
+[MIT license](LICENSE) · [Security policy](SECURITY.md)

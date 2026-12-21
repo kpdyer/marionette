@@ -13,9 +13,9 @@ sys.path.append('.')
 import marionette.conf
 
 parser = argparse.ArgumentParser(
-    description='SOCKS proxy server.')
+    description='Test SOCKS4 proxy. Listens on all interfaces.')
 parser.add_argument('--local_port', '-lport', dest='local_port', required=True,
-    help='local port to listen on for HTTP requests')
+    help='local TCP port for SOCKS4 clients')
 args = parser.parse_args()
 
 SOCKS_PORT = int(args.local_port)

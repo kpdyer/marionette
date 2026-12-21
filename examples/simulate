@@ -1,27 +1,20 @@
 #!/usr/bin/env python3
-# coding: utf-8
+"""Estimate format timing and capacity offline without sending network traffic."""
 
-"""
-Simulate marionette format execution to analyze capacity and timing.
-
-Usage: ./examples/simulate <format_name> <latency_ms>
-"""
-
+import argparse
+from pathlib import Path
 import sys
-
-sys.path.append(".")
-
-import marionette.dsl
-import marionette.plugins._tg
-
 
 MAX_TRIALS = 5
 MAX_PATH_LEN = 100
-FTE_CAPACITY = 2**16
-FTE_COST = 0.5
+FTE_BYTES = 2**16
+FTE_COST_MS = 0.5
 
 
-def do_simulation(format_name, latency, path=None, elapsed=None, capacity_up=None, capacity_down=None):
+def do_simulation(format_name, latency, path=None, elapsed=None, capacity_up=None, capacity_down=None,
+                  trials=MAX_TRIALS):
+    from marionette import dsl
+
     if path is None:
         path = []
     if elapsed is None:
@@ -31,113 +24,81 @@ def do_simulation(format_name, latency, path=None, elapsed=None, capacity_up=Non
     if capacity_down is None:
         capacity_down = []
 
-    for k in range(MAX_TRIALS):
-        executable = marionette.dsl.load('client', format_name)
+    name, _, mar_path = dsl.resolve_format(format_name)
+    for _ in range(trials):
+        executable = dsl.load('client', name, mar_path)
         executable.check_rng_state()
 
         elapsed.append(latency * 2)
-        for i in range(MAX_PATH_LEN):
+        for _ in range(MAX_PATH_LEN):
             current_state = executable.current_state_
             next_state = executable.get_potential_transitions()[0]
 
             actions = executable.determine_action_block(current_state, next_state)
             analyze_actions(actions, latency, path, elapsed, capacity_up, capacity_down)
-
             path.append(current_state)
 
             executable.next_state_ = None
             executable.current_state_ = next_state
-
             if next_state == 'dead':
                 break
 
-    return (path, elapsed, capacity_up, capacity_down)
+    return path, elapsed, capacity_up, capacity_down
 
 
-def analyze_actions(actions, latency, path=None, elapsed=None, capacity_up=None, capacity_down=None):
-    if path is None:
-        path = []
-    if elapsed is None:
-        elapsed = []
-    if capacity_up is None:
-        capacity_up = []
-    if capacity_down is None:
-        capacity_down = []
+def analyze_actions(actions, latency, path, elapsed, capacity_up, capacity_down):
+    if not actions:
+        return
+    if len(actions) > 1:
+        raise ValueError("the simulator supports only one action per transition")
 
-    cost = 0
-    bits_up = 0
-    bits_down = 0
-
-    if len(actions) == 1:
-        action_to_execute = actions[0]
-        if action_to_execute.get_module() == 'fte':
-            if action_to_execute.get_method() == 'send':
-                cost = latency + FTE_COST
-                bits_up = FTE_CAPACITY
-            elif action_to_execute.get_method() == 'recv':
-                cost = latency + FTE_COST
-                bits_down = FTE_CAPACITY
-            elif action_to_execute.get_method() == 'send_async':
-                cost = 0 + FTE_COST
-                bits_up = FTE_CAPACITY
-            elif action_to_execute.get_method() == 'recv_async':
-                cost = 0 + FTE_COST
-                bits_down = FTE_CAPACITY
-        elif action_to_execute.get_module() == 'tg':
-            if action_to_execute.get_method() == 'send':
-                tg_name = action_to_execute.get_args()[0]
-                cost = latency + FTE_COST
-                bits_up = get_tg_capacity(tg_name)
-            elif action_to_execute.get_method() == 'recv':
-                tg_name = action_to_execute.get_args()[0]
-                cost = latency + FTE_COST
-                bits_down = get_tg_capacity(tg_name)
-        elif action_to_execute.get_module() == 'io':
-            if action_to_execute.get_method() == 'puts':
-                cost = latency
-            elif action_to_execute.get_method() == 'gets':
-                cost = latency
-        elif action_to_execute.get_module() == 'model':
-            if action_to_execute.get_method() == 'spawn':
-                format_to_spawn = action_to_execute.get_args()[0]
-                do_simulation(format_to_spawn, latency, path, elapsed, capacity_up, capacity_down)
-    elif len(actions) > 1:
-        raise Exception("can't deal with more than one action!")
-
-    elapsed.append(cost)
-    capacity_up.append(bits_up)
-    capacity_down.append(bits_down)
-
-    return True
+    action = actions[0]
+    module = action.get_module()
+    method = action.get_method()
+    if module in ('fte', 'tg'):
+        if module == 'fte':
+            size = FTE_BYTES
+        else:
+            from marionette.plugins._tg import get_grammar_capacity
+            size = get_grammar_capacity(action.get_args()[0])
+        capacity = capacity_up if method.startswith('send') else capacity_down
+        capacity.append(size)
+        elapsed.append(FTE_COST_MS if method.endswith('_async') else latency + FTE_COST_MS)
+    elif module == 'io':
+        elapsed.append(latency)
+    elif module == 'model' and method == 'spawn':
+        child, count = action.get_args()
+        do_simulation(child, latency, path, elapsed, capacity_up, capacity_down, trials=count)
 
 
-def get_tg_capacity(tg_name):
-    retval = marionette.plugins._tg.get_grammar_capacity(tg_name)
-    return retval
+def mbps(byte_count, ms):
+    return byte_count * 8 / (ms * 1000)
 
 
-def mbps(bytes_count, ms):
-    Bpms = 1.0 * bytes_count / ms
-    MBpms = Bpms / (2**20)
-    Mbpms = MBpms * 8
-    Mbps = Mbpms * 1000
-    return str(Mbps)
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=f"Assumes {FTE_BYTES} bytes and {FTE_COST_MS} ms of processing per FTE action.")
+    parser.add_argument('format', metavar='NAME[:VERSION]', help='installed format to simulate')
+    parser.add_argument('latency', type=int, metavar='LATENCY_MS', help='one-way latency in milliseconds')
+    args = parser.parse_args()
+    if args.latency < 0:
+        parser.error("latency must be non-negative")
+    try:
+        _, elapsed, capacity_up, capacity_down = do_simulation(args.format, args.latency)
+    except Exception as error:
+        parser.error(f"Cannot simulate '{args.format}': {str(error) or type(error).__name__}")
 
-
-def main(format_name, latency):
-    (path, elapsed, capacity_up, capacity_down) = do_simulation(format_name, latency)
-
-    ms_elapsed = sum(elapsed)
-    mbps_upstream = mbps(sum(capacity_up), sum(elapsed))
-    mbps_downstream = mbps(sum(capacity_down), sum(elapsed))
-
-    print('%s,%s,%s,%s' % (format_name, ms_elapsed, mbps_upstream, mbps_downstream))
+    ms = sum(elapsed)
+    if not ms:
+        parser.error("simulated time is zero. Use a positive latency.")
+    print(f"Offline estimates for {MAX_TRIALS} trials, up to {MAX_PATH_LEN} transitions each.",
+          file=sys.stderr)
+    print(f"Assumes {FTE_BYTES} bytes and {FTE_COST_MS} ms of processing per FTE action.", file=sys.stderr)
+    print("CSV: format, total ms, upstream Mbps, downstream Mbps", file=sys.stderr)
+    print(f"{args.format},{ms},{mbps(sum(capacity_up), ms)},{mbps(sum(capacity_down), ms)}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
-        print("Usage: ./examples/simulate <format_name> <latency_ms>")
-        sys.exit(1)
-    format_name = str(sys.argv[1])
-    latency = int(sys.argv[2])
-    main(format_name, latency)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    main()

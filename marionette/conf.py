@@ -1,56 +1,58 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
-
-import os
-import sys
+"""Find and read the process-wide Marionette configuration."""
 
 import configparser
+import os
+import sys
 
 conf_ = None
 
 
-def find_conf_file():
-    search_dirs = ['.',
-                   sys.prefix,
-                   '/etc',
-                   os.path.dirname(__file__),
-                  ]
-    for dir in search_dirs:
-        conf_path = os.path.join(dir, 'marionette.conf')
-        if os.path.exists(conf_path):
-            return conf_path
-        conf_path = os.path.join(dir, 'marionette', 'marionette.conf')
-        if os.path.exists(conf_path):
-            return conf_path
+class ConfigError(ValueError):
+    """A configuration file is missing, unreadable or invalid."""
 
+
+def find_conf_file():
+    for directory in ('.', sys.prefix, '/etc', os.path.dirname(__file__)):
+        for subdir in ('', 'marionette'):
+            path = os.path.join(directory, subdir, 'marionette.conf')
+            if os.path.isfile(path):
+                return path
     return None
 
-def parse_conf():
+
+def parse_conf(path=None):
     global conf_
 
-    confparser = configparser.ConfigParser()
-    conf_file_path = find_conf_file()
-    if not conf_file_path:
-        raise Exception('can\'t find marionette.conf')
-    confparser.read(conf_file_path)
+    if path is None:
+        path = find_conf_file()
+    if path is None:
+        raise ConfigError("Can't find marionette.conf")
 
-    conf_ = {}
+    parser = configparser.ConfigParser()
     try:
-        conf_["general.debug"] = confparser.getboolean("general", "debug")
-        conf_["general.autoupdate"] = confparser.getboolean("general",
-            "autoupdate")
-        conf_["general.update_server"] = confparser.get("general",
-            "update_server")
-        conf_["general.format"] = confparser.get("general", "format")
-        conf_["client.client_ip"] = confparser.get("client", "client_ip")
-        conf_["client.client_port"] = confparser.getint(
-            "client", "client_port")
-        conf_["server.server_ip"] = confparser.get("server", "server_ip")
-        conf_["server.proxy_ip"] = confparser.get("server", "proxy_ip")
-        conf_["server.proxy_port"] = confparser.getint("server", "proxy_port")
-    except Exception as e:
-        print('cannot parse conf file')
-        sys.exit(1)
+        with open(path, encoding='utf-8') as source:
+            parser.read_file(source)
+    except (OSError, UnicodeError, configparser.Error) as error:
+        raise ConfigError(f"{path}: {error}") from error
+
+    settings = {}
+    for key, read in (
+        ('general.debug', parser.getboolean),
+        ('general.autoupdate', parser.getboolean),
+        ('general.update_server', parser.get),
+        ('general.format', parser.get),
+        ('client.client_ip', parser.get),
+        ('client.client_port', parser.getint),
+        ('server.server_ip', parser.get),
+        ('server.proxy_ip', parser.get),
+        ('server.proxy_port', parser.getint),
+    ):
+        section, option = key.split('.')
+        try:
+            settings[key] = read(section, option)
+        except (configparser.Error, ValueError) as error:
+            raise ConfigError(f"{path}: {key}: {error}") from error
+    conf_ = settings
 
 
 def _config():

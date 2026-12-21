@@ -13,7 +13,7 @@ setup(
     long_description_content_type="text/markdown",
     author='Kevin P. Dyer',
     author_email='kpdyer@gmail.com',
-    url='https://github.com/marionette-tg/marionette',
+    url='https://github.com/kpdyer/marionette',
     license='MIT',
     scripts=['bin/marionette_client', 'bin/marionette_server'],
     packages=find_packages(),

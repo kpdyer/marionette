@@ -1,173 +1,118 @@
 #!/usr/bin/env python3
-"""
-Example 10: Custom Protocol Implementation
+"""Create and check protocol templates offline.
 
-This example shows how to implement a complete custom protocol using marionette,
-from format definition to client/server implementation.
+    python examples/10_custom_protocol.py --create-format chat
+    python examples/10_custom_protocol.py --test-format chat_protocol.mar
+    python examples/10_custom_protocol.py --test-format dummy
 
-Usage:
-    python examples/10_custom_protocol.py --create-format
-    python examples/10_custom_protocol.py --test-format my_protocol
+Checks cover syntax and transitions. They don't run plugins or open connections.
 """
 
-import sys
 import argparse
-import os
-import tempfile
-
-sys.path.insert(0, '.')
-
-import marionette.dsl
+from pathlib import Path
+import sys
 
 
-# Example: Simple Chat Protocol
-CHAT_PROTOCOL_FORMAT = '''
-# Simple Chat Protocol
-# Implements a basic chat protocol over TCP port 9999
-
+CHAT_PROTOCOL_FORMAT = '''# One message, an acknowledgement and a disconnect
 connection(tcp, 9999):
-  start      client   NULL          1.0
-  client     server   send_message  1.0
-  server     client   recv_message  1.0
-  client     end      disconnect    1.0
+  start      ready      NULL          1.0
+  ready      waiting    send_message  1.0
+  waiting    closing    recv_message  1.0
+  closing    end        disconnect    1.0
 
 action send_message:
-  client fte.send("^MSG:[a-zA-Z0-9 ]{1,256}$", 256)
+  client fte.send("^MSG:[a-zA-Z0-9 ]+$", 256)
 
 action recv_message:
-  server fte.send("^ACK:[a-zA-Z0-9 ]{1,256}$", 256)
+  server fte.send("^ACK:[a-zA-Z0-9 ]+$", 256)
 
 action disconnect:
   client io.puts("BYE")
 '''
 
-# Example: File Transfer Protocol
-FILE_TRANSFER_FORMAT = '''
-# File Transfer Protocol
-# Transfers files in chunks with checksums
-
+FILE_TRANSFER_FORMAT = '''# Each chunk gets a reply before the next decision.
+# The pattern describes the checksum field without verifying its value.
 connection(tcp, 8888):
-  start      client   NULL           1.0
-  client     server   send_chunk      1.0
-  server     client   send_checksum   1.0
-  client     server   send_chunk      0.8
-  client     end      transfer_done   0.2
+  start      ready      NULL           1.0
+  ready      waiting    send_chunk     1.0
+  waiting    decide     send_checksum  1.0
+  decide     waiting    send_chunk     0.8
+  decide     end        transfer_done  0.2
 
 action send_chunk:
-  client fte.send("^CHUNK:[0-9]+:[a-zA-Z0-9+/=]{1,1024}$", 1024)
+  client fte.send("^CHUNK:[0-9]+:[a-zA-Z0-9+/=]+$", 1024)
 
 action send_checksum:
-  server fte.send("^CHECKSUM:[a-f0-9]{32}$", 32)
+  server fte.send("^CHECKSUM:[a-f0-9]+$", 128)
 
 action transfer_done:
   client io.puts("DONE")
 '''
 
+TEMPLATES = {
+    'chat': ('chat_protocol', CHAT_PROTOCOL_FORMAT),
+    'file-transfer': ('file_transfer', FILE_TRANSFER_FORMAT),
+}
+
 
 def create_format_file(format_name, format_content, output_dir='.'):
-    """Create a .mar format file."""
-    format_path = os.path.join(output_dir, f"{format_name}.mar")
-    
-    with open(format_path, 'w') as f:
-        f.write(format_content)
-    
-    print(f"Created format file: {format_path}")
-    return format_path
+    """Write a new template without replacing an existing file."""
+    path = Path(output_dir) / f"{format_name}.mar"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('x', encoding='utf-8') as output:
+        output.write(format_content)
+    print(f"Created {path}")
+    return path
 
 
-def test_format(format_path):
-    """Test a format file by parsing it."""
-    print(f"\nTesting format: {format_path}")
-    print("-" * 60)
-    
+def test_format(selection):
+    """Check a local file or a single version of an installed format."""
+    from marionette import dsl
+    from marionette.format_validator import FormatValidationError, validate_format
+
+    path = Path(selection)
     try:
-        executable = marionette.dsl.load('client', format_path)
-        
-        print("✓ Format parsed successfully!")
-        print(f"  States: {list(executable.states_.keys())}")
-        print(f"  Actions: {len(executable.actions_)}")
-        
-        return True
-    except Exception as e:
-        print(f"✗ Format parsing failed: {e}")
+        if not (path.exists() or path.is_absolute() or path.suffix == '.mar'):
+            _, _, filename = dsl.resolve_format(selection)
+            path = Path(filename)
+        model = dsl.parse(path.read_text(encoding='utf-8'))
+        validate_format(model)
+    except OSError as error:
+        print(error, file=sys.stderr)
+        return False
+    except (FormatValidationError, ValueError) as error:
+        print(f"{path}: {error}", file=sys.stderr)
         return False
 
-
-def show_protocol_templates():
-    """Show example protocol templates."""
-    print("Custom Protocol Templates")
-    print("=" * 60)
-    
-    print("\n1. CHAT PROTOCOL")
-    print("-" * 40)
-    print("Features:")
-    print("  - Bidirectional messaging")
-    print("  - Message acknowledgment")
-    print("  - Graceful disconnect")
-    print("\nFormat:")
-    print(CHAT_PROTOCOL_FORMAT)
-    
-    print("\n2. FILE TRANSFER PROTOCOL")
-    print("-" * 40)
-    print("Features:")
-    print("  - Chunked file transfer")
-    print("  - Checksum verification")
-    print("  - Probabilistic completion")
-    print("\nFormat:")
-    print(FILE_TRANSFER_FORMAT)
-    
-    print("\n" + "=" * 60)
-    print("IMPLEMENTATION STEPS")
-    print("=" * 60)
-    print("""
-1. Define your protocol format in a .mar file
-   - Specify connection type (tcp/udp) and port
-   - Define state transitions
-   - Create action blocks
-
-2. Test your format:
-   python examples/10_custom_protocol.py --test-format my_protocol.mar
-
-3. Use the format in your client/server:
-   client = marionette.Client('my_protocol', None)
-   server = marionette.Server('my_protocol')
-
-4. Integrate with your application logic
-""")
+    print(f"{path} passed structural checks "
+          f"({len(model.get_transitions())} transitions, {len(model.get_action_blocks())} actions).")
+    return True
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description='Custom Protocol Implementation Guide',
-        formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--create-format', '-c', 
-                        choices=['chat', 'file-transfer'],
-                        help='Create example format file')
-    parser.add_argument('--test-format', '-t',
-                        help='Test a format file')
-    parser.add_argument('--output-dir', '-o', default='.',
-                        help='Output directory for format files')
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--create-format', '-c', choices=TEMPLATES, help='Write a new .mar template')
+    mode.add_argument('--test-format', '-t', metavar='PATH_OR_NAME', help='Check a file or installed NAME[:VERSION]')
+    parser.add_argument('--output-dir', '-o', default='.', help='Directory for new templates (default: current directory)')
     args = parser.parse_args()
-    
+
     if args.create_format:
-        if args.create_format == 'chat':
-            create_format_file('chat_protocol', CHAT_PROTOCOL_FORMAT, args.output_dir)
-        elif args.create_format == 'file-transfer':
-            create_format_file('file_transfer', FILE_TRANSFER_FORMAT, args.output_dir)
-    elif args.test_format:
-        if os.path.exists(args.test_format):
-            test_format(args.test_format)
-        else:
-            # Try to find it in formats directory
-            format_path = marionette.dsl.find_format_file('client', args.test_format)
-            if format_path:
-                test_format(format_path)
-            else:
-                print(f"Error: Format file not found: {args.test_format}")
-                sys.exit(1)
+        try:
+            create_format_file(*TEMPLATES[args.create_format], args.output_dir)
+        except FileExistsError as error:
+            sys.exit(f"{error.filename} already exists. Choose a different --output-dir.")
+        except OSError as error:
+            sys.exit(str(error))
+    elif args.test_format is not None:
+        if not test_format(args.test_format):
+            sys.exit(1)
     else:
-        show_protocol_templates()
+        for name, content in TEMPLATES.values():
+            print(f"{name}.mar\n{content}")
+        print(__doc__)
 
 
 if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     main()

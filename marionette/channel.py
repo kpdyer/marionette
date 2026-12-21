@@ -211,7 +211,7 @@ def accept_new_channel(transport_protocol, port):
 
     return channel
 
-def start_listener(transport_protocol, port):
+def start_listener(transport_protocol, port, *, raise_on_error=False):
     retval = port
 
     if not port or not listening_sockets_.get(port):
@@ -227,7 +227,9 @@ def start_listener(transport_protocol, port):
             port = connector.getHost().port
             listening_sockets_[port] = connector
             retval = port
-        except twisted.internet.error.CannotListenError as e:
+        except twisted.internet.error.CannotListenError:
+            if raise_on_error:
+                raise
             retval = False
 
     return retval

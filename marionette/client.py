@@ -56,6 +56,11 @@ class Client(object):
                  str(self.format_version_)
         return retval
 
+    @property
+    def executable(self):
+        """The active format, including its transport and port."""
+        return self.driver_.executeable_
+
     def execute(self, reactor):
         if self.driver_.isRunning():
             self.driver_.execute(reactor)

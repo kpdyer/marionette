@@ -8,6 +8,17 @@ import marionette.dsl
 
 class Tests(unittest.TestCase):
 
+    def test_syntax_errors(self):
+        for text, message in [
+            ("connection(tcp,", "unexpected end"),
+            ("\nconnection(tcp, 80):\n  start client NULL 1.0", "line 3: unexpected token 'client'"),
+            ("connection(tcp, 80):\n  start next NULL typo\n  next end NULL 1", "line 2: expected a probability"),
+            ("connection(tcp, 80):\n@", "line 2: unexpected character '@'"),
+        ]:
+            with self.subTest(text=text):
+                with self.assertRaisesRegex(marionette.dsl.FormatValidationError, message):
+                    marionette.dsl.parse(text)
+
     def test1(self):
         mar_format = """connection(tcp, 80):
           start      downstream NULL     1.0

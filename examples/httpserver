@@ -14,7 +14,7 @@ sys.path.append('.')
 import marionette.conf
 
 parser = argparse.ArgumentParser(
-    description='Respond to HTTP requests with integer strings.')
+    description='Serve a fixed HTTP test response on all interfaces.')
 parser.add_argument('--local_port', '-lport', dest='local_port', required=True,
     help='local port to listen on for HTTP requests')
 args = parser.parse_args()
