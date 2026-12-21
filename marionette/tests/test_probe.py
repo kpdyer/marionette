@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # coding: utf-8
 
-import os
 import sys
 import time
 import http.client
@@ -11,10 +10,7 @@ import pytest
 sys.path.append('.')
 
 import marionette.conf
-
-
-def execute(cmd):
-    os.system(cmd)
+from marionette.tests.processes import start_script
 
 
 class Tests(unittest.TestCase):
@@ -22,12 +18,9 @@ class Tests(unittest.TestCase):
     def startservers(self, format):
         server_proxy_ip = marionette.conf.get("server.proxy_ip")
 
-        execute("./bin/marionette_server --proxy_ip %s --proxy_port 18081 --format %s &" %
-                (server_proxy_ip, format))
+        start_script(self.addCleanup, "./bin/marionette_server", "--proxy_ip", server_proxy_ip,
+                     "--proxy_port", "18081", "--format", format)
         time.sleep(5)
-
-    def stopservers(self):
-        execute("pkill -9 -f marionette_server")
 
     def do_probe(self, request_method, request_uri, expected_response):
         server_listen_ip = marionette.conf.get("server.server_ip")
@@ -42,21 +35,15 @@ class Tests(unittest.TestCase):
 
     @pytest.mark.skip(reason="Integration test requiring external services - excluded from CI")
     def test_active_probing1(self):
-            try:
-                self.startservers("http_active_probing")
-                self.do_probe("GET", "/", "Hello, World!")
-            finally:
-                self.stopservers()
+        self.startservers("http_active_probing")
+        self.do_probe("GET", "/", "Hello, World!")
 
     @pytest.mark.skip(reason="Integration test requiring external services - excluded from CI")
     def test_active_probing2(self):
-            try:
-                self.startservers("http_active_probing2")
-                self.do_probe("GET", "/",         "Hello, World!")
-                self.do_probe("GET", "/notfound", "File not found!")
-                self.do_probe("ABC", "DEF",       "Bad request!")
-            finally:
-                self.stopservers()
+        self.startservers("http_active_probing2")
+        self.do_probe("GET", "/",         "Hello, World!")
+        self.do_probe("GET", "/notfound", "File not found!")
+        self.do_probe("ABC", "DEF",       "Bad request!")
 
 if __name__ == '__main__':
     unittest.main()
