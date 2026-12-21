@@ -61,12 +61,26 @@ class TestBufferOutgoing(unittest.TestCase):
         """Test creating a buffer."""
         self.assertIsNotNone(self.buffer)
 
-    def test_terminate_stream(self):
-        """Test terminating a stream."""
-        stream_id = 1
-        
-        # Should not raise exception
-        self.buffer.terminate(stream_id)
+    def test_terminate_before_first_write(self):
+        self.buffer.terminate(1)
+        self.assertEqual(self.buffer.has_data_for_any_stream(), 1)
+        end = self.buffer.pop(1, 2)
+        self.assertEqual(end.get_cell_type(), marionette.record_layer.END_OF_STREAM)
+        self.assertEqual(end.get_stream_id(), 1)
+        self.assertEqual(end.get_seq_id(), 1)
+        self.assertIsNone(self.buffer.has_data_for_any_stream())
+        self.assertIsNone(self.buffer.pop(1, 2))
+        self.assertNotIn(1, self.buffer.sequence_nums)
+
+    def test_terminate_after_queued_data(self):
+        self.buffer.push(1, b"data")
+        self.buffer.terminate(1)
+        self.assertEqual(self.buffer.pop(1, 2).get_payload(), "data")
+        self.assertEqual(self.buffer.has_data_for_any_stream(), 1)
+        end = self.buffer.pop(1, 2, 512)
+        self.assertEqual(end.get_cell_type(), marionette.record_layer.END_OF_STREAM)
+        self.assertEqual(end.get_seq_id(), 2)
+        self.assertIsNone(self.buffer.has_data_for_any_stream())
 
 
 class TestBufferIncoming(unittest.TestCase):

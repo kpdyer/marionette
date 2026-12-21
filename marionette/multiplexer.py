@@ -77,10 +77,7 @@ class BufferOutgoing(object):
 
             cell_obj = None
 
-            stream_id = 0
-            interesting = self.streams_with_data_.union(self.terminate_)
-            if len(list(interesting)) > 0:
-                stream_id = random.choice(list(interesting))
+            stream_id = self.has_data_for_any_stream() or 0
 
             if not self.sequence_nums.get(stream_id):
                 self.sequence_nums[stream_id] = 1
@@ -91,8 +88,7 @@ class BufferOutgoing(object):
                 self.sequence_nums[stream_id] += 1
 
             # determine if we should terminate the stream
-            if self.fifo_.get(
-                    stream_id) == '' and stream_id in self.terminate_:
+            if stream_id in self.terminate_ and not self.fifo_.get(stream_id):
                 cell_obj = marionette.record_layer.Cell(
                     model_uuid,
                     model_instance_id,
@@ -102,7 +98,7 @@ class BufferOutgoing(object):
                     marionette.record_layer.END_OF_STREAM)
 
                 self.terminate_.remove(stream_id)
-                del self.fifo_[stream_id]
+                self.fifo_.pop(stream_id, None)
                 del self.sequence_nums[stream_id]
                 return cell_obj
 
@@ -160,11 +156,10 @@ class BufferOutgoing(object):
         return retval
 
     def has_data_for_any_stream(self):
-        retval = None
+        """Return a stream with queued data or a pending end-of-stream cell."""
         with self.lock_:
-            if len(self.streams_with_data_) > 0:
-                retval = random.choice(list(self.streams_with_data_))
-        return retval
+            pending = self.streams_with_data_ | self.terminate_
+            return random.choice(list(pending)) if pending else None
 
     def terminate(self, stream_id):
         with self.lock_:
