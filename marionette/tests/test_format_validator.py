@@ -33,6 +33,13 @@ class TestFormatValidator(unittest.TestCase):
         parsed = self.make_format([('start', 'loop'), ('loop', 'loop')])
         marionette.format_validator.validate_format(parsed)
 
+    def test_http_probabilistic_blocking_loads_on_both_peers(self):
+        name = 'http_probabilistic_blocking'
+        client, = marionette.dsl.load_all('client', name, '20150701')
+        server, = marionette.dsl.load_all('server', name, '20150701')
+        self.assertIsNotNone(client.get_local('model_uuid'))
+        self.assertEqual(client.get_local('model_uuid'), server.get_local('model_uuid'))
+
     def test_unreachable_end_after_cycle(self):
         parsed = self.make_format([('start', 'loop'), ('loop', 'loop'), ('other', 'end')])
         with self.assertRaisesRegex(marionette.format_validator.FormatValidationError, "No path"):
