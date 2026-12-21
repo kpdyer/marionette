@@ -6,6 +6,10 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    ignore:
+      # FTE 0.4 removed the encoder API and changed the wire format.
+      - dependency-name: "fte"
+        versions: [">=0.4.0,<0.5.0"]
 
   # GitHub Actions used in .github/workflows
   - package-ecosystem: "github-actions"
