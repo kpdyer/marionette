@@ -53,7 +53,7 @@ REMOTE_PORT = marionette.conf.get('server.proxy_port')
 FORMAT = marionette.conf.get('general.format')
 FORMAT_VERSION = None
 if ':' in FORMAT:
-    FORMAT, FORMAT_VERSION = args.format.split(':', 1)
+    FORMAT, FORMAT_VERSION = FORMAT.split(':', 1)
 
 
 class ProxyServerProtocol(protocol.Protocol):
