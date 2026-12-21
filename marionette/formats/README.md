@@ -22,3 +22,9 @@ One can specify the format name and version on the CLI.
 
 If the format version is not supplied, the most recent one will be used client-side.
 On the server, all versions of ```format_name``` are loaded and supported.
+
+### Updating `http_probabilistic_blocking`
+
+Update `20150701/http_probabilistic_blocking.mar` on both the client and server
+before using the corrected format. The probability fix changes the format ID
+even though the version remains `20150701`.
