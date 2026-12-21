@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-import os
 import sys
 import time
 import http.client
@@ -11,10 +10,7 @@ import threading
 sys.path.append('.')
 
 import marionette.conf
-
-
-def execute(cmd):
-    os.system(cmd)
+from marionette.tests.processes import start_script
 
 
 def exec_download():
@@ -62,18 +58,13 @@ class CliTest(ParametrizedTestCase):
         client_listen_ip = marionette.conf.get("client.client_ip")
         server_proxy_ip = marionette.conf.get("server.proxy_ip")
 
-        execute("./examples/httpserver --local_port 18081 &")
-        execute("./bin/marionette_server --proxy_ip %s --proxy_port 18081 --format %s &" %
-                (server_proxy_ip, format))
+        start_script(self.addCleanup, "./examples/httpserver", "--local_port", "18081")
+        start_script(self.addCleanup, "./bin/marionette_server", "--proxy_ip", server_proxy_ip,
+                     "--proxy_port", "18081", "--format", format)
         time.sleep(5)
-        execute("./bin/marionette_client --client_ip %s --client_port 18079 --format %s &" %
-                (client_listen_ip, format))
+        start_script(self.addCleanup, "./bin/marionette_client", "--client_ip", client_listen_ip,
+                     "--client_port", "18079", "--format", format)
         time.sleep(5)
-
-    def stopservers(self):
-        execute("pkill -9 -f marionette_client")
-        execute("pkill -9 -f marionette_server")
-        execute("pkill -9 -f httpserver")
 
     def dodownload_serial(self):
         exec_download()
@@ -101,7 +92,6 @@ class CliTest(ParametrizedTestCase):
             finally:
                 sys.stdout.write(format+' ')
                 sys.stdout.flush()
-                self.stopservers()
 
 suite = unittest.TestSuite()
 for param in [
