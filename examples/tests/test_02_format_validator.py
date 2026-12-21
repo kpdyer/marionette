@@ -34,13 +34,15 @@ class TestFormatValidatorExample(unittest.TestCase):
         version = marionette.dsl.get_latest_version('client', 'dummy')
         self.assertIsNotNone(version)
 
-    def test_example_imports(self):
-        """Verify the example script can be imported."""
+    def test_validate_named_format(self):
+        """Exercise version lookup and loading for both parties."""
         import importlib.util
         spec = importlib.util.spec_from_file_location(
             "format_validator", "examples/02_format_validator.py")
         module = importlib.util.module_from_spec(spec)
-        self.assertIsNotNone(module)
+        spec.loader.exec_module(module)
+        self.assertTrue(module.validate_format('dummy'))
+        self.assertFalse(module.validate_format('missing_format'))
 
 
 if __name__ == '__main__':

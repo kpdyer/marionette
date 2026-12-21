@@ -35,7 +35,7 @@ def get_format_info(format_name):
         # Client info
         client_version = marionette.dsl.get_latest_version('client', format_name)
         info['client_version'] = client_version
-        client_exec = marionette.dsl.load('client', format_name, client_version)
+        client_exec, = marionette.dsl.load_all('client', format_name, client_version)
         info['states'] = list(client_exec.states_.keys())
         info['actions'] = len(client_exec.actions_)
         
