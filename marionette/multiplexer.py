@@ -178,12 +178,10 @@ class BufferIncoming(object):
 
     def __init__(self, stream_timeout=None):
         self.fifo_ = ''
-        self.fifo_len_ = 0
         self.output_q = {}
         self.curr_seq_id = {}
         self.stream_last_activity = {}  # Track last activity time for each stream
         self.stream_timeout = stream_timeout or self.DEFAULT_STREAM_TIMEOUT
-        self.has_data_ = False
         self.callback_ = None
         self.lock_ = threading.RLock()
 
@@ -232,7 +230,6 @@ class BufferIncoming(object):
             if isinstance(s, bytes):
                 s = s.decode('latin-1')
             self.fifo_ += s
-            self.fifo_len_ += len(s)
 
         if self.callback_:
             while True:
@@ -252,18 +249,15 @@ class BufferIncoming(object):
 
     def pop(self):
         with self.lock_:
-            cell_obj = None
+            if len(self.fifo_) < 8:
+                return None
+            cell_len, _ = marionette.record_layer.read_cell_lengths(self.fifo_)
+            if len(self.fifo_) < cell_len:
+                return None
 
-            if len(self.fifo_) >= 8:
-                cell_len = marionette.record_layer.bytes_to_long(
-                    str(self.fifo_[:4]))
-                cell_obj = marionette.record_layer.unserialize(
-                    self.fifo_[:cell_len])
-                self.fifo_ = self.fifo_[cell_len:]
-                self.fifo_len_ -= cell_len
-                self.fifo_len_ = max(self.fifo_len_, 0)
-
-        return cell_obj
+            cell = marionette.record_layer.unserialize(self.fifo_[:cell_len])
+            self.fifo_ = self.fifo_[cell_len:]
+            return cell
 
     def _cleanup_stream(self, stream_id):
         """Clean up resources for a stream."""

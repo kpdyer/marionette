@@ -161,18 +161,27 @@ def serialize(cell_obj, pad_to=0):
     return retval
 
 
-def unserialize(cell_str):
-
+def read_cell_lengths(cell_str):
+    """Read and validate the two length fields at the start of a cell."""
+    if len(cell_str) < 8:
+        raise UnserializeException()
     cell_len = bytes_to_long(cell_str[:4])
     payload_len = bytes_to_long(cell_str[4:8])
+    if PAYLOAD_HEADER_SIZE_IN_BYTES + payload_len > cell_len:
+        raise UnserializeException()
+    return cell_len, payload_len
+
+
+def unserialize(cell_str):
+    cell_len, payload_len = read_cell_lengths(cell_str)
+    if cell_len != len(cell_str):
+        raise UnserializeException()
+
     model_uuid = bytes_to_long(cell_str[8:12])
     model_instance_id = bytes_to_long(cell_str[12:16])
     stream_id = bytes_to_long(cell_str[16:20])
     seq_id = bytes_to_long(cell_str[20:24])
     cell_type = bytes_to_long(cell_str[24:25])
-
-    if cell_len != len(cell_str):
-        raise UnserializeException()
 
     payload = cell_str[PAYLOAD_HEADER_SIZE_IN_BYTES:
                        PAYLOAD_HEADER_SIZE_IN_BYTES + payload_len]
