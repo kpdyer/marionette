@@ -51,39 +51,16 @@ def validate_format(format_name, verbose=False):
     print("-" * 50)
     
     errors = []
-    warnings = []
-    
-    # Check if format exists for client
-    try:
-        client_version = marionette.dsl.get_latest_version('client', format_name)
-        print(f"✓ Client format found (version: {client_version})")
-        
-        # Try to load and parse
-        client_exec = marionette.dsl.load('client', format_name, client_version)
-        if client_exec:
-            print(f"✓ Client format parses successfully")
+    for party in ('client', 'server'):
+        try:
+            version = marionette.dsl.get_latest_version(party, format_name)
+            executable, = marionette.dsl.load_all(party, format_name, version)
+            print(f"✓ {party.title()} format parsed (version: {version})")
             if verbose:
-                print(f"  States: {list(client_exec.states_.keys())}")
-        else:
-            errors.append("Client format failed to load")
-    except Exception as e:
-        errors.append(f"Client format error: {e}")
-    
-    # Check if format exists for server
-    try:
-        server_version = marionette.dsl.get_latest_version('server', format_name)
-        print(f"✓ Server format found (version: {server_version})")
-        
-        server_exec = marionette.dsl.load('server', format_name, server_version)
-        if server_exec:
-            print(f"✓ Server format parses successfully")
-            if verbose:
-                print(f"  States: {list(server_exec.states_.keys())}")
-        else:
-            errors.append("Server format failed to load")
-    except Exception as e:
-        errors.append(f"Server format error: {e}")
-    
+                print(f"  States: {list(executable.states_)}")
+        except Exception as e:
+            errors.append(f"{party.title()} format error: {str(e) or type(e).__name__}")
+
     # Summary
     print()
     if errors:
