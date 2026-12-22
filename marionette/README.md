@@ -55,4 +55,8 @@ See the tests for [format validation](tests/test_format_validator.py) and
 `conf.set()` changes the running process only. The [default configuration](marionette.conf)
 disables automatic updates. When enabled, the [updater](updater.py) reads
 `manifest.txt` at startup, one package name per line. For each missing package,
-it downloads `<name>.tar.gz` over plain HTTP and extracts it into `formats/<name>/`.
+it downloads `<name>.tar.gz` over plain HTTP. The updater accepts one directory
+name per package and installs regular files and directories into
+`formats/<name>/` only after the entire archive has been unpacked. Leave updates
+disabled on untrusted networks. The HTTP transport does not authenticate the
+update source.

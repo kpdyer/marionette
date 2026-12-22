@@ -1,15 +1,44 @@
 import os
+import re
+import shutil
 import tarfile
 import tempfile
 import threading
+from pathlib import Path, PurePosixPath
 
 from twisted.internet import threads
-from twisted.internet import defer
 
 import requests
 
 import marionette.conf
 import marionette.dsl
+
+
+def _package_dir(name):
+    # A manifest entry names one version directory, never a path or URL.
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", name) or name.endswith("."):
+        raise ValueError("Invalid format package name")
+    return Path(marionette.dsl.get_format_dir()) / name
+
+
+def _unpack_formats(archive, directory):
+    # Copy only regular files into a new private directory. Never restore
+    # archive permissions, links or devices, even on older Python versions.
+    for member in archive:
+        path = PurePosixPath(member.name)
+        if (path.is_absolute() or ".." in path.parts or "\\" in member.name
+                or ":" in member.name or any(part.endswith((" ", ".")) for part in path.parts)):
+            raise ValueError("Invalid format archive path")
+        target = directory / path
+        if member.isdir():
+            target.mkdir(parents=True, exist_ok=True)
+        elif member.isfile() and path.parts:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.extractfile(member) as source, target.open("xb") as output:
+                shutil.copyfileobj(source, output)
+        else:
+            raise ValueError("Expected regular files and directories in format archive")
+
 
 class Downloader(threading.Thread):
 
@@ -77,11 +106,10 @@ class FormatUpdater(object):
                 self.install_package(format_package)
 
     def package_exists(self, format_package):
-        format_dir = marionette.dsl.get_format_dir()
-        package_dir = os.path.join(format_dir, format_package)
-        return os.path.isdir(package_dir)
+        return _package_dir(format_package).is_dir()
 
     def install_package(self, format_package):
+        _package_dir(format_package)
         package_file_url = 'http://%s/%s.tar.gz' % (self.addr_, format_package)
 
         fh = tempfile.NamedTemporaryFile()
@@ -93,12 +121,17 @@ class FormatUpdater(object):
     def extract_package(self, result):
         (format_package, package_path) = result
 
-        format_dir = marionette.dsl.get_format_dir()
-        package_dir = os.path.join(format_dir, format_package)
+        package_dir = _package_dir(format_package)
+        if os.path.lexists(package_dir):
+            raise FileExistsError(package_dir)
 
-        tar = tarfile.open(package_path, "r:gz")
-        tar.extractall(package_dir)
-        tar.close()
+        # Install only after every member has been accepted and copied.
+        with tempfile.TemporaryDirectory(dir=package_dir.parent, prefix=".update-") as staging:
+            payload = Path(staging) / "package"
+            payload.mkdir()
+            with tarfile.open(package_path, "r:gz") as archive:
+                _unpack_formats(archive, payload)
+            payload.rename(package_dir)
 
         if self.callback_:
             self.callback_()

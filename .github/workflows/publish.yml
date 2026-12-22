@@ -27,7 +27,27 @@ jobs:
       run: python -m build
 
     - name: Check package
-      run: twine check dist/*
+      run: twine check --strict dist/*
+
+    - name: Verify the installed wheel and release tag
+      working-directory: ${{ runner.temp }}
+      run: |
+        python -m venv wheel-test
+        source wheel-test/bin/activate
+        python -m pip install "$GITHUB_WORKSPACE"/dist/*.whl
+        python -m pip check
+        python -I - <<'PY'
+        import os
+        from importlib.metadata import version
+
+        import marionette
+        from marionette import dsl
+
+        installed = version("marionette-tg")
+        if os.environ["GITHUB_REF_NAME"] != f"v{installed}":
+            raise SystemExit("Release tag does not match the installed wheel")
+        dsl.resolve_format("dummy")
+        PY
 
     - name: Upload build artifacts
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
