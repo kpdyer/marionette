@@ -7,11 +7,10 @@ Run python -m marionette.demo for a working local HTTP example.
 
 import sys
 import argparse
-import socket
 
 sys.path.insert(0, '.')
 
-from twisted.internet import defer, protocol, reactor
+from twisted.internet import reactor
 from twisted.internet.protocol import DatagramProtocol
 from twisted.python import log
 
