@@ -1,7 +1,7 @@
 # Marionette formats
 
 A format is a state machine shared by the client and server. Its `connection`
-line sets the transport and port **between** the two processes. The application
+line sets the transport and port the two processes use to communicate. The application
 and backend use separate [TCP ports](../../README.md#configure-the-proxy).
 
 ## Find and check a format
@@ -37,7 +37,7 @@ connection(tcp, 8082):
   downstream upstream   downstream_async   1.0
 ```
 
-Read each row as **from state, to state, action block, probability**.
+Each row gives the current state, next state, action block and probability, in that order.
 The first row moves to `handshake` without running an action (`NULL`).
 The next runs the block below. The last two rows repeat indefinitely.
 

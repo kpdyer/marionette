@@ -18,8 +18,8 @@ python examples/09_format_comparison.py --format dummy
 
 - [Example 02](02_format_validator.py) loads the same version on both sides.
   Look for `Format validation passed!`.
-- [Example 08](08_traffic_shaping.py) shows the **three actions in the file**.
-- [Example 09](09_format_comparison.py) shows **six actions in the client model**.
+- [Example 08](08_traffic_shaping.py) shows the three actions in the file.
+- [Example 09](09_format_comparison.py) shows six actions in the client model.
   The loader adds a matching receive action for each send.
 
 Use a name from `marionette_client --list-formats`. Omit the version for the
@@ -83,7 +83,7 @@ in addition to the format's port.
 [Example 01](01_http_tunnel.py) uses a SOCKS4 backend on port 9081.
 The format uses 8081. Stop any previous demo first. Follow the
 [manual walkthrough](../README.md#send-a-local-request) to serve the test page,
-changing the HTTP server's port to **9080**. Then run each command below
+changing the HTTP server's port to `9080`. Then run each command below
 in its own terminal, in order.
 
 ```bash

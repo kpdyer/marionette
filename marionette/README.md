@@ -1,9 +1,9 @@
 # How Marionette works
 
-Start with the [quick start](../README.md#quick-start) to run the proxy. To trace a request
-through the code, follow the [dummy format](formats/20150701/dummy.mar).
-A **stream** represents one application connection. Several streams can share
-one **channel** between the Marionette client and server.
+Run the proxy with the [quick start](../README.md#quick-start), then trace a
+request through the code using the [dummy format](formats/20150701/dummy.mar).
+Each application connection gets its own stream. Several streams can share
+one channel between the Marionette client and server.
 
 ## Follow a request
 
