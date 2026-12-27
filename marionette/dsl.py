@@ -162,7 +162,8 @@ def p_transition_list(p):
     """
     transition_list : transition_list transition
     """
-    p[0] = p[1] + [p[2]]
+    p[1].append(p[2])
+    p[0] = p[1]
 
 
 def p_transitions(p):
@@ -206,13 +207,8 @@ def p_action_blocks(p):
     """
     action_blocks : action_blocks action_block
     """
-    if isinstance(p[1], list):
-        if isinstance(p[1][0], list):
-            p[0] = p[1][0] + [p[2]]
-        else:
-            p[0] = p[1] + p[2]
-    else:
-        p[0] = [p[1], p[2]]
+    p[1].extend(p[2])
+    p[0] = p[1]
 
 
 def p_action_blocks2(p):
@@ -226,20 +222,15 @@ def p_action_block(p):
     """
     action_block : ACTION_KWD KEY COLON actions
     """
-    p[0] = []
-    for i in range(len(p[4])):
-        p[0] += [marionette.action.MarionetteAction(p[2], p[4][i][0],
-                                                          p[4][i][1],
-                                                          p[4][i][2],
-                                                          p[4][i][3],
-                                                          p[4][i][4])]
+    p[0] = [marionette.action.MarionetteAction(p[2], *action) for action in p[4]]
 
 
 def p_actions(p):
     """
     actions : actions action
     """
-    p[0] = p[1] + [p[2]]
+    p[1].append(p[2])
+    p[0] = p[1]
 
 
 def p_actions2(p):
@@ -268,7 +259,8 @@ def p_args(p):
     args : arg
     """
     if len(p) == 4:
-        p[0] = p[1] + [p[3]]
+        p[1].append(p[3])
+        p[0] = p[1]
     else:
         p[0] = [p[1]]
 
@@ -417,38 +409,27 @@ def get_format_dir():
 
     return retval
 
+
+def _matching_mar_files(format_name, version=None, *, newest_first=False):
+    """Yield matching (version, path) pairs, including nested format names."""
+    directories = glob.glob(os.path.join(get_format_dir(), version or '*'))
+    directories.sort(reverse=newest_first)
+    for directory in directories:
+        if os.path.isdir(directory):
+            path = os.path.join(directory, format_name + '.mar')
+            if os.path.exists(path):
+                yield os.path.basename(directory), path
+
+
 def find_mar_files(party, format_name, version=None):
-    retval = []
+    """Return the newest matching file for clients or all files in order for servers."""
+    if party == 'server':
+        return [path for _, path in _matching_mar_files(format_name, version)]
+    if party == 'client':
+        for _, path in _matching_mar_files(format_name, version, newest_first=True):
+            return [path]
+    return []
 
-    # get marionette format directory
-    format_dir = get_format_dir()
-
-    # check all subdirs unless a version is specified
-    if version:
-        subdirs = glob.glob(os.path.join(format_dir, version))
-    else:
-        subdirs = glob.glob(os.path.join(format_dir, '*'))
-
-    # make sure we prefer the most recent format
-    subdirs.sort()
-
-    # for each subdir, load our format_name
-    formats = {}
-    for path in subdirs:
-        if os.path.isdir(path):
-            conf_path = os.path.join(path, format_name + '.mar')
-            if os.path.exists(conf_path):
-                if not formats.get(format_name):
-                    formats[format_name] = []
-                if party == 'client':
-                    formats[format_name] = [conf_path]
-                elif party == 'server':
-                    formats[format_name] += [conf_path]
-
-    for key in formats.keys():
-        retval += formats[key]
-
-    return retval
 
 def list_mar_files(party):
     format_dir = get_format_dir()
@@ -496,24 +477,9 @@ def resolve_format(selection):
 
 
 def get_latest_version(party, format_name):
-    mar_version = None
-
-    # get marionette format directory
-    format_dir = get_format_dir()
-
-    subdirs = glob.glob(os.path.join(format_dir, '*'))
-
-    # make sure we prefer the most recent format
-    subdirs.sort()
-
-    # for each subdir, load our format_name
-    for path in subdirs:
-        if os.path.isdir(path):
-            conf_path = os.path.join(path, format_name + '.mar')
-            if os.path.exists(conf_path):
-                mar_version = os.path.basename(path)
-
-    return mar_version
+    for version, _ in _matching_mar_files(format_name, newest_first=True):
+        return version
+    return None
 
 
 def load_all(party, format_name, version=None):
