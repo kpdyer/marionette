@@ -1,43 +1,25 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported versions
 
-Security updates are provided for the following versions of `marionette-tg`:
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.3.x   | :white_check_mark: |
-| 0.2.x   | :white_check_mark: |
-| < 0.2   | :x:                |
-
-We recommend always running the latest released version from
+We provide security updates for `marionette-tg` 0.3.x and 0.2.x. Versions
+earlier than 0.2 are unsupported. We recommend the latest release on
 [PyPI](https://pypi.org/project/marionette-tg/).
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-**Please do not report security vulnerabilities through public GitHub issues,
-discussions, or pull requests.**
+Please keep security reports private. Do not post them in public GitHub issues,
+discussions or pull requests.
 
-This project uses GitHub's **private vulnerability reporting**. To report a
-vulnerability privately:
+Use the [private report form](https://github.com/kpdyer/marionette/security/advisories/new)
+or open the repository's Security tab and select "Report a vulnerability".
 
-1. Go to the
-   [Security advisories page](https://github.com/kpdyer/marionette/security/advisories/new).
-2. Click **Report a vulnerability**.
-3. Provide as much detail as you can:
-   - a description of the issue and its impact,
-   - the affected version(s),
-   - steps to reproduce or a proof of concept,
-   - any suggested remediation.
-
-You can also reach this form from the repository's **Security** tab →
-**Report a vulnerability**.
+Include as much detail as you can about the issue, its impact and the affected
+versions. Please provide steps to reproduce it or a proof of concept, along
+with any fix you suggest.
 
 ### What to expect
 
-- We aim to acknowledge new reports within **7 days**.
-- We will keep you informed as we investigate and work on a fix.
-- Once a fix is available, we will coordinate disclosure and credit you in the
-  advisory unless you prefer to remain anonymous.
-
-Thank you for helping keep `marionette-tg` and its users safe.
+We aim to acknowledge new reports within 7 days. We'll keep you informed as
+we investigate and work on a fix. Once a fix is available, we'll coordinate
+disclosure and credit you in the advisory unless you prefer to remain anonymous.

@@ -5,9 +5,9 @@
 [![Tests](https://github.com/kpdyer/marionette/actions/workflows/ci.yml/badge.svg)](https://github.com/kpdyer/marionette/actions/workflows/ci.yml)
 
 Marionette forwards TCP streams from a local application to a backend service.
-A **format** is a `.mar` file that tells the client and server how to exchange
-data. Its small domain-specific language lets you change the order, timing
-and shape of messages without changing the application.
+A format is a `.mar` file that tells the client and server how to exchange
+data. You can use its small domain-specific language to change the order,
+timing and shape of messages without changing the application.
 
 ## Install
 
@@ -29,7 +29,7 @@ for available options. Older releases may lack the demo and offline checks.
 
 ## Quick start
 
-Run a complete local HTTP request in one terminal.
+To send an HTTP request through the proxy, run the demo in one terminal.
 
 ```bash
 python -m marionette.demo
@@ -85,7 +85,8 @@ Use a separate terminal for each step. Start in the same directory and run
 `. .venv/bin/activate` in each terminal. Leave each service running while
 you start the next.
 
-**1. Serve a test page.** This serves only a temporary directory on loopback.
+In the first terminal, serve a test page from a temporary directory.
+Only that directory is available over the loopback connection.
 
 ```bash
 demo=$(mktemp -d)
@@ -93,19 +94,21 @@ printf 'Hello from Marionette!\n' > "$demo/index.html"
 python -m http.server 8081 --bind 127.0.0.1 --directory "$demo"
 ```
 
-**2. Start the server.** Wait for `Server listening on 127.0.0.1:8082`.
+In the second terminal, start the server and wait for
+`Server listening on 127.0.0.1:8082`.
 
 ```bash
 marionette_server --format dummy
 ```
 
-**3. Start the client.** Wait for `Client listening on 127.0.0.1:8079`.
+In the third terminal, start the client and wait for
+`Client listening on 127.0.0.1:8079`.
 
 ```bash
 marionette_client --format dummy
 ```
 
-**4. Request the page through the client.**
+In the fourth terminal, request the page through the client.
 
 ```bash
 curl --noproxy '*' --fail --show-error --silent --max-time 10 http://127.0.0.1:8079/
@@ -143,18 +146,31 @@ Without `--config`, Marionette searches the current directory, Python's
 
 ## Troubleshooting
 
-- **Command not found.** Activate the environment you installed into. Use
-  `python -m pip show marionette-tg` to check the installation.
-- **Unknown format or version.** Copy a name from `--list-formats`. Omit the
-  `.mar` extension. The [format guide](marionette/formats/README.md) explains version selection.
-- **Port already in use.** If the demo reports a conflict on 8082, stop
-  any previous demo server you started. For the regular commands, compare
-  the listener and backend with `--check`.
-  For example, `http_simple_blocking` listens on 8081. On one host, move the
-  backend to another port and pass the same port to the server with `--proxy_port`.
-- **Request timed out.** Try the backend directly at `http://127.0.0.1:8081/`.
-  Check that both sides use the same format and restart the client after
-  the server is listening. Add `--debug` for connection logs.
+### Command not found
+
+Activate the environment where you installed Marionette. Run
+`python -m pip show marionette-tg` to check the installation.
+
+### Unknown format or version
+
+Copy a name from `--list-formats` and omit the `.mar` extension. The
+[format guide](marionette/formats/README.md) explains how to select a version.
+
+### Port already in use
+
+If the demo reports a conflict on 8082, stop any previous demo server you
+started. If you're running the commands separately, use `--check` to compare
+the listener and backend ports.
+
+For example, `http_simple_blocking` listens on 8081. If the backend runs on
+the same host, move it to another port and pass that port to the server
+with `--proxy_port`.
+
+### Request timed out
+
+Try the backend directly at `http://127.0.0.1:8081/`. Check that both sides
+use the same format and restart the client after the server is listening.
+Add `--debug` for connection logs.
 
 ## Explore and contribute
 

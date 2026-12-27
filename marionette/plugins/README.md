@@ -3,7 +3,7 @@
 A format calls a plugin with `module.function(arguments)`.
 [`PIOA.eval_action()`](../executables/pioa.py) imports
 `marionette.plugins._module` and calls the named Python function.
-The leading underscore belongs only in the Python filename.
+Use the leading `_` only in the Python filename.
 
 ## Add an action
 
