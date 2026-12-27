@@ -162,7 +162,8 @@ def p_transition_list(p):
     """
     transition_list : transition_list transition
     """
-    p[0] = p[1] + [p[2]]
+    p[1].append(p[2])
+    p[0] = p[1]
 
 
 def p_transitions(p):
@@ -206,13 +207,8 @@ def p_action_blocks(p):
     """
     action_blocks : action_blocks action_block
     """
-    if isinstance(p[1], list):
-        if isinstance(p[1][0], list):
-            p[0] = p[1][0] + [p[2]]
-        else:
-            p[0] = p[1] + p[2]
-    else:
-        p[0] = [p[1], p[2]]
+    p[1].extend(p[2])
+    p[0] = p[1]
 
 
 def p_action_blocks2(p):
@@ -226,20 +222,15 @@ def p_action_block(p):
     """
     action_block : ACTION_KWD KEY COLON actions
     """
-    p[0] = []
-    for i in range(len(p[4])):
-        p[0] += [marionette.action.MarionetteAction(p[2], p[4][i][0],
-                                                          p[4][i][1],
-                                                          p[4][i][2],
-                                                          p[4][i][3],
-                                                          p[4][i][4])]
+    p[0] = [marionette.action.MarionetteAction(p[2], *action) for action in p[4]]
 
 
 def p_actions(p):
     """
     actions : actions action
     """
-    p[0] = p[1] + [p[2]]
+    p[1].append(p[2])
+    p[0] = p[1]
 
 
 def p_actions2(p):
@@ -268,7 +259,8 @@ def p_args(p):
     args : arg
     """
     if len(p) == 4:
-        p[0] = p[1] + [p[3]]
+        p[1].append(p[3])
+        p[0] = p[1]
     else:
         p[0] = [p[1]]
 

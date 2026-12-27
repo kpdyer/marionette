@@ -8,6 +8,27 @@ import marionette.dsl
 
 class Tests(unittest.TestCase):
 
+    def test_list_order_across_action_blocks(self):
+        parsed = marionette.dsl.parse("""connection(tcp, 80):
+          start next first 1
+          next end second 1
+
+        action first:
+          client sample.call(1, 2, 3)
+          server sample.call(4)
+
+        action second:
+          client sample.call(5, 6)""")
+
+        self.assertEqual([t.get_action_block() for t in parsed.get_transitions()],
+                         ["first", "second"])
+        self.assertEqual([(a.get_name(), a.get_party(), a.get_args())
+                          for a in parsed.get_action_blocks()], [
+            ("first", "client", [1, 2, 3]),
+            ("first", "server", [4]),
+            ("second", "client", [5, 6]),
+        ])
+
     def test_syntax_errors(self):
         for text, message in [
             ("connection(tcp,", "unexpected end"),
