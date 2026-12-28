@@ -90,7 +90,7 @@ in its own terminal, in order.
 python examples/01_http_tunnel.py backend
 python examples/01_http_tunnel.py server
 python examples/01_http_tunnel.py client
-curl --noproxy '' --socks4 127.0.0.1:8079 --max-time 10 http://127.0.0.1:9080/
+curl --noproxy '*' --socks4 127.0.0.1:8079 --max-time 10 http://127.0.0.1:9080/
 ```
 
 Expect `Hello from Marionette!`. Use `--socks4` for this numeric address.

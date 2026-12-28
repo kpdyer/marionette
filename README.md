@@ -187,6 +187,14 @@ python -m pip install pytest
 python -m pytest marionette/tests examples/tests --ignore=marionette/tests/test_probe.py --ignore=marionette/tests/test_cli.py
 ```
 
+## Related projects
+
+- [fteproxy](https://github.com/kpdyer/fteproxy): single-format TCP proxy built on `libfte` 0.4.x.
+- [libfte](https://github.com/kpdyer/libfte): format-transforming encryption library (note Marionette currently pins `fte>=0.3.0,<0.4`, so install it in a separate virtual environment from `fte` 0.4.x consumers).
+- [bijectioneer](https://github.com/kpdyer/bijectioneer): integer ranking and unranking for regexes and context-free grammars.
+- [regex2dfa](https://github.com/kpdyer/regex2dfa): regex-to-minimized-DFA compiler in AT&T FST format.
+- [libffx](https://github.com/kpdyer/libffx): NIST SP 800-38G FF1 format-preserving encryption library.
+
 ## Papers
 
 - [Protocol Misidentification Made Easy with Format-Transforming Encryption](https://kpdyer.com/publications/ccs2013-fte.pdf)
