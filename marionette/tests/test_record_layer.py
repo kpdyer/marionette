@@ -133,6 +133,79 @@ class Tests(unittest.TestCase):
             cell_actual = buffer.pop()
             self.assertEqual(cell_actual.get_stream_id(), stream_id)
 
+    def test_wire_format_boundaries(self):
+        rl = marionette.record_layer
+        max_u32 = 2 ** 32 - 1
+        all_bytes = bytes(range(256)).decode('latin-1')
+        large_payload = ('a' * 4096)
+
+        for value, blocksize, expected_len in [
+            (0, 0, 1),
+            (0, 1, 1),
+            (0, 4, 4),
+            (0xabc, 0, 2),
+            (0xabc, 4, 4),
+            (max_u32, 4, 4),
+            (2 ** 32, 4, 8),
+        ]:
+            with self.subTest(value=value, blocksize=blocksize):
+                encoded = rl.long_to_bytes(value, blocksize)
+                self.assertEqual(len(encoded), expected_len)
+                self.assertEqual(rl.bytes_to_long(encoded), value)
+        self.assertEqual(rl.bytes_to_long(''), 0)
+
+        cases = [
+            (0, 0, 0, 0, 0, '', 0),
+            (max_u32, max_u32, max_u32, max_u32, 255, '', 256),
+            (1, 2, 3, 4, rl.NORMAL, all_bytes, 4096),
+            (1, 2, 3, 4, rl.END_OF_STREAM, large_payload, 0),
+        ]
+        for uuid, inst, stream_id, seq_id, cell_type, payload, pad_to in cases:
+            with self.subTest(stream_id=stream_id, plen=len(payload), pad_to=pad_to):
+                expected = rl.Cell(uuid, inst, stream_id, seq_id, cell_type=cell_type)
+                expected.set_payload(payload)
+                wire = rl.serialize(expected, pad_to)
+                self.assertIsInstance(wire, str)
+                expected_len = max(rl.PAYLOAD_HEADER_SIZE_IN_BYTES + len(payload), pad_to // 8)
+                self.assertEqual(len(wire), expected_len)
+                actual = rl.unserialize(wire)
+                self.assertEqual(actual, expected)
+                self.assertEqual(actual.get_cell_type(), cell_type)
+
+    def test_oversized_header_fields_raise_assertion_error(self):
+        rl = marionette.record_layer
+        invalid_cells = [
+            rl.Cell(2 ** 32, 0, 0, 0),
+            rl.Cell(0, 2 ** 32, 0, 0),
+            rl.Cell(0, 0, 2 ** 32, 0),
+            rl.Cell(0, 0, 0, 2 ** 32),
+            rl.Cell(0, 0, -1, 0),
+            rl.Cell(0, 0, 0, 0, cell_type=256),
+            rl.Cell(0, 0, 0, 0, cell_type=-1),
+        ]
+        for cell in invalid_cells:
+            with self.subTest(cell=(cell.get_model_uuid(), cell.get_model_instance_id(),
+                                    cell.get_stream_id(), cell.get_seq_id(), cell.get_cell_type())):
+                with self.assertRaises(AssertionError):
+                    rl.serialize(cell)
+
+    def test_malformed_lengths_raise_unserialize_exception(self):
+        rl = marionette.record_layer
+        valid = rl.Cell(1, 2, 3, 4).to_string()
+        bad_inputs = [
+            '',
+            valid[:7],
+            rl.long_to_bytes(25, 4) + rl.long_to_bytes(0, 4),
+            valid[:24],
+            rl.long_to_bytes(26, 4) + valid[4:],
+            rl.long_to_bytes(25, 4) + rl.long_to_bytes(1, 4) + valid[8:],
+            rl.long_to_bytes(0, 4) + valid[4:],
+        ]
+        for data in bad_inputs:
+            with self.subTest(length=len(data)):
+                with self.assertRaises(rl.UnserializeException):
+                    rl.unserialize(data)
+
 
 if __name__ == '__main__':
     unittest.main()

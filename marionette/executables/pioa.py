@@ -40,6 +40,9 @@ class PIOA(object):
         self.history_len_ = 0
         self.states_ = {}
         self.success_ = False
+        self._delayed_call = None
+        self._scheduled = False
+        self._on_done = None
 
         if self.party_ == first_sender:
             self.marionette_state_.set_local(
@@ -54,12 +57,41 @@ class PIOA(object):
                 [regex, msg_len] = action.get_args()
                 self.marionette_state_.get_fte_obj(regex, msg_len)
 
+    def schedule(self, reactor):
+        if self._scheduled or not self.isRunning():
+            return
+        self._scheduled = True
+        self._delayed_call = reactor.callLater(0, self.execute, reactor)
+
     def execute(self, reactor):
+        if self._delayed_call is not None and self._delayed_call.active():
+            return
+        self._delayed_call = None
         if self.isRunning():
-            self.transition()
-            reactor.callLater(EVENT_LOOP_FREQUENCY_S, self.execute, reactor)
-        else:
+            self._scheduled = True
+            try:
+                self.transition()
+            except Exception:
+                self._scheduled = False
+                raise
+            if self.isRunning():
+                self._delayed_call = reactor.callLater(
+                    EVENT_LOOP_FREQUENCY_S, self.execute, reactor)
+                return
+        self._finish()
+
+    def _finish(self):
+        self._scheduled = False
+        if self._delayed_call is not None:
+            if self._delayed_call.active():
+                self._delayed_call.cancel()
+            self._delayed_call = None
+        if self.channel_ is not None:
             self.channel_.close()
+        if self._on_done is not None:
+            on_done = self._on_done
+            self._on_done = None
+            on_done(self)
 
 
     def check_channel_state(self):
@@ -222,6 +254,12 @@ class PIOA(object):
 
     def stop(self):
         self.current_state_ = "dead"
+        self._scheduled = False
+        self._on_done = None
+        if self._delayed_call is not None:
+            if self._delayed_call.active():
+                self._delayed_call.cancel()
+            self._delayed_call = None
 
     def set_port(self, port):
         self.port_ = port
