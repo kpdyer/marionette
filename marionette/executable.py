@@ -32,18 +32,28 @@ class Executable(object):
 
         return executables
 
+    def _on_pioa_done(self, finished_executable):
+        if finished_executable.get_success():
+            for executable in self.executables_:
+                if executable is not finished_executable:
+                    executable.stop()
+                    if (executable.channel_ is not None and
+                            executable.channel_ is not finished_executable.channel_):
+                        executable.channel_.close()
+
     def execute(self, reactor):
         for executable in self.executables_:
             if executable.get_success():
-                for executable in self.executables_:
-                    executable.stop()
+                executable.stop()
+                if executable.channel_ is not None:
+                    executable.channel_.close()
+                self._on_pioa_done(executable)
+                return
 
-        if self.isRunning():
-            for executable in self.executables_:
-                if executable.isRunning():
-                    reactor.callFromThread(executable.execute, reactor)
-
-            reactor.callLater(EVENT_LOOP_FREQUENCY_S, self.execute, reactor)
+        for executable in self.executables_:
+            if executable.isRunning():
+                executable._on_done = self._on_pioa_done
+                executable.schedule(reactor)
 
     def isRunning(self):
         retval = True
