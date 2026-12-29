@@ -47,25 +47,65 @@ class MarionetteStream(object):
         return self.buffer_
 
 
+_COMPACT_THRESHOLD = 4096
+
+
+def _to_latin1_bytes(data):
+    if isinstance(data, str):
+        return data.encode('latin-1')
+    return data
+
+
+def _compact_buffer(buf, offset):
+    if offset >= len(buf):
+        buf.clear()
+        return 0
+    if offset >= _COMPACT_THRESHOLD and offset >= len(buf) // 2:
+        del buf[:offset]
+        return 0
+    return offset
+
+
 class BufferOutgoing(object):
 
     def __init__(self):
         self.fifo_ = {}
+        self.offsets_ = {}
         self.terminate_ = set()
         self.streams_with_data_ = set()
         self.sequence_nums = {}
         self.lock_ = threading.RLock()
 
+    def _remaining(self, stream_id):
+        buf = self.fifo_.get(stream_id)
+        if buf is None:
+            return 0
+        return len(buf) - self.offsets_.get(stream_id, 0)
+
+    def _consume(self, stream_id, count):
+        buf = self.fifo_[stream_id]
+        offset = self.offsets_.get(stream_id, 0)
+        end = offset + max(0, count)
+        payload = buf[offset:end].decode('latin-1')
+        new_offset = _compact_buffer(buf, end)
+        if new_offset == 0 and len(buf) == 0:
+            self.fifo_.pop(stream_id, None)
+            self.offsets_.pop(stream_id, None)
+        else:
+            self.offsets_[stream_id] = new_offset
+        return payload
+
     def push(self, stream_id, s):
         with self.lock_:
-            if not self.fifo_.get(stream_id):
-                self.fifo_[stream_id] = ''
-            # Convert bytes to string using latin-1 encoding (preserves byte values 0-255)
-            if isinstance(s, bytes):
-                s = s.decode('latin-1')
-            self.fifo_[stream_id] += s
+            data = _to_latin1_bytes(s)
+            buf = self.fifo_.get(stream_id)
+            if buf is None:
+                buf = bytearray()
+                self.fifo_[stream_id] = buf
+                self.offsets_[stream_id] = 0
+            buf.extend(data)
 
-            if s:
+            if len(data) > 0:
                 self.streams_with_data_.add(stream_id)
 
             return True
@@ -88,7 +128,7 @@ class BufferOutgoing(object):
                 self.sequence_nums[stream_id] += 1
 
             # determine if we should terminate the stream
-            if stream_id in self.terminate_ and not self.fifo_.get(stream_id):
+            if stream_id in self.terminate_ and self._remaining(stream_id) == 0:
                 cell_obj = marionette.record_layer.Cell(
                     model_uuid,
                     model_instance_id,
@@ -99,6 +139,7 @@ class BufferOutgoing(object):
 
                 self.terminate_.remove(stream_id)
                 self.fifo_.pop(stream_id, None)
+                self.offsets_.pop(stream_id, None)
                 del self.sequence_nums[stream_id]
                 return cell_obj
 
@@ -112,10 +153,7 @@ class BufferOutgoing(object):
                         n)
                     payload_length = (
                         n - marionette.record_layer.PAYLOAD_HEADER_SIZE_IN_BITS) // 8
-                    payload = self.fifo_[stream_id][:payload_length]
-                    self.fifo_[stream_id] = self.fifo_[
-                        stream_id][payload_length:]
-                    cell_obj.set_payload(payload)
+                    cell_obj.set_payload(self._consume(stream_id, payload_length))
                 else:
                     cell_obj = marionette.record_layer.Cell(
                         model_uuid,
@@ -130,30 +168,27 @@ class BufferOutgoing(object):
                         model_instance_id,
                         stream_id,
                         sequence_id)
-                    payload_length = len(self.fifo_[stream_id])
-                    payload = self.fifo_[stream_id][:payload_length]
-                    self.fifo_[stream_id] = self.fifo_[
-                        stream_id][payload_length:]
-                    cell_obj.set_payload(payload)
+                    cell_obj.set_payload(
+                        self._consume(stream_id, self._remaining(stream_id)))
 
-            if self.fifo_.get(stream_id) == '':
-                self.streams_with_data_.remove(stream_id)
+            if self._remaining(stream_id) == 0:
+                self.streams_with_data_.discard(stream_id)
 
             return cell_obj
 
     def peek(self, stream_id):
-        retval = ''
         with self.lock_:
-            if self.fifo_.get(stream_id):
-                retval = self.fifo_.get(stream_id)
-        return retval
+            buf = self.fifo_.get(stream_id)
+            if buf is None:
+                return ''
+            offset = self.offsets_.get(stream_id, 0)
+            if offset >= len(buf):
+                return ''
+            return buf[offset:].decode('latin-1')
 
     def has_data(self, stream_id):
-        retval = False
         with self.lock_:
-            if self.fifo_.get(stream_id):
-                retval = len(self.fifo_[stream_id]) > 0
-        return retval
+            return self._remaining(stream_id) > 0
 
     def has_data_for_any_stream(self):
         """Return a stream with queued data or a pending end-of-stream cell."""
@@ -172,7 +207,8 @@ class BufferIncoming(object):
     DEFAULT_STREAM_TIMEOUT = 300  # 5 minutes
 
     def __init__(self, stream_timeout=None):
-        self.fifo_ = ''
+        self.fifo_ = bytearray()
+        self.fifo_offset_ = 0
         self.output_q = {}
         self.curr_seq_id = {}
         self.stream_last_activity = {}  # Track last activity time for each stream
@@ -221,10 +257,7 @@ class BufferIncoming(object):
 
     def push(self, s):
         with self.lock_:
-            # Convert bytes to string using latin-1 encoding (preserves byte values 0-255)
-            if isinstance(s, bytes):
-                s = s.decode('latin-1')
-            self.fifo_ += s
+            self.fifo_.extend(_to_latin1_bytes(s))
 
         if self.callback_:
             while True:
@@ -244,14 +277,17 @@ class BufferIncoming(object):
 
     def pop(self):
         with self.lock_:
-            if len(self.fifo_) < 8:
+            offset = self.fifo_offset_
+            if len(self.fifo_) - offset < 8:
                 return None
-            cell_len, _ = marionette.record_layer.read_cell_lengths(self.fifo_)
-            if len(self.fifo_) < cell_len:
+            header = self.fifo_[offset:offset + 8].decode('latin-1')
+            cell_len, _ = marionette.record_layer.read_cell_lengths(header)
+            if len(self.fifo_) - offset < cell_len:
                 return None
 
-            cell = marionette.record_layer.unserialize(self.fifo_[:cell_len])
-            self.fifo_ = self.fifo_[cell_len:]
+            cell_str = self.fifo_[offset:offset + cell_len].decode('latin-1')
+            cell = marionette.record_layer.unserialize(cell_str)
+            self.fifo_offset_ = _compact_buffer(self.fifo_, offset + cell_len)
             return cell
 
     def _cleanup_stream(self, stream_id):

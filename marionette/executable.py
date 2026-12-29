@@ -64,12 +64,16 @@ class Executable(object):
         return retval
 
     def replicate(self):
-        retval = Executable(self.party_, self.format_, self.format_version_,
-                            self.multiplexer_outgoing_,
-                            self.multiplexer_incoming_)
+        retval = Executable.__new__(Executable)
+        retval.party_ = self.party_
+        retval.format_ = self.format_
+        retval.format_version_ = self.format_version_
+        retval.port_ = self.port_
+        retval.multiplexer_outgoing_ = self.multiplexer_outgoing_
+        retval.multiplexer_incoming_ = self.multiplexer_incoming_
         retval.executables_ = [executable.replicate()
-                                for executable
-                                  in self.executables_]
+                               for executable
+                               in self.executables_]
         return retval
 
     def stop(self):
