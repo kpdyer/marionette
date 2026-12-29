@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Python dependencies (requirements.txt)
+  # Python dependencies (pyproject.toml)
   - package-ecosystem: "pip"
     directory: "/"
     schedule:

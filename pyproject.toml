@@ -1,0 +1,71 @@
+[build-system]
+# >=77 for PEP 639 license metadata (license = "MIT" + license-files); that
+# also covers PEP 660 editable installs without a setup.py shim (>=64).
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marionette-tg"
+version = "0.3.0"
+description = "Marionette - The polymorphic, programmable proxy."
+readme = "PYPI_README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [
+    {name = "Kevin P. Dyer", email = "kpdyer@gmail.com"},
+]
+keywords = [
+    "censorship-circumvention",
+    "dsl",
+    "fte",
+    "network-obfuscation",
+    "proxy",
+    "traffic-obfuscation",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Internet :: Proxy Servers",
+    "Topic :: Security",
+]
+dependencies = [
+    "twisted>=26.10.0",
+    "fte>=0.3.0,<0.4",
+    "ply>=3.11",
+    "requests>=2.34.2",
+    "PySocks>=1.7.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+]
+
+[project.urls]
+Homepage = "https://github.com/kpdyer/marionette"
+Repository = "https://github.com/kpdyer/marionette"
+Documentation = "https://github.com/kpdyer/marionette#readme"
+Issues = "https://github.com/kpdyer/marionette/issues"
+
+[tool.setuptools]
+script-files = ["bin/marionette_client", "bin/marionette_server"]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["marionette*"]
+
+[tool.setuptools.package-data]
+marionette = [
+    "marionette.conf",
+    "formats/*.mar",
+    "formats/**/*.mar",
+    "formats/**/**/*.mar",
+]
