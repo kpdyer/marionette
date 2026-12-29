@@ -21,3 +21,10 @@ updates:
       github-actions:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+        exclude-patterns:
+          - "pypa/gh-action-pypi-publish"
+          - "actions/upload-artifact"
+          - "actions/download-artifact"
