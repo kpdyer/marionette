@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use Marionette in your research, please cite the following paper."
+title: "Marionette"
+type: software
+authors:
+  - family-names: "Dyer"
+    given-names: "Kevin P."
+repository-code: "https://github.com/kpdyer/marionette"
+license: "MIT"
+version: "0.3.0"
+preferred-citation:
+  type: conference-paper
+  title: "Marionette: A Programmable Network-Traffic Obfuscation System"
+  authors:
+    - family-names: "Dyer"
+      given-names: "Kevin P."
+    - family-names: "Coull"
+      given-names: "Scott E."
+    - family-names: "Shrimpton"
+      given-names: "Thomas"
+  collection-title: "Proceedings of the 24th USENIX Security Symposium (USENIX Security '15)"
+  year: 2015
+  month: 8
+  start: 367
+  end: 382
+  publisher:
+    name: "USENIX Association"
+  isbn: "978-1-939133-11-3"
+  url: "https://www.usenix.org/conference/usenixsecurity15/technical-sessions/presentation/dyer"
